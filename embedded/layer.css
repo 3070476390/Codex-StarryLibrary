@@ -1,0 +1,369 @@
+/* A single decorative layer behind the whole client. Keep native text,
+   dialogs, file viewers, floating panels, hit targets and drag regions intact. */
+#root[data-starry-surface="library"] {
+  isolation: isolate;
+  &[data-starry-anchor] { position: relative; }
+  & > [data-starry-art="v1"] {
+    position: absolute; inset: 0; z-index: -2;
+    overflow: hidden; contain: strict; border-radius: inherit;
+    user-select: none; transition: opacity 480ms ease-out;
+  }
+  & > [data-starry-art], & > [data-starry-art] * { pointer-events: none !important; }
+  &[data-starry-tone="plain"] > [data-starry-art] { visibility: hidden; }
+  &[data-starry-tone="light"] {
+    --starry-base: color-mix(in srgb, #e9e1ff 60%, var(--color-surface, #fff));
+    --starry-panel: rgb(204 190 249 / 18%);
+    --starry-glass: rgb(248 244 255 / 60%);
+    --starry-halo: 0 1px 3px rgb(247 242 255 / 76%);
+    --starry-gloom: rgb(175 147 228 / 22%);
+  }
+  &[data-starry-tone="dark"] {
+    --starry-base: color-mix(in srgb, #100b27 68%, var(--color-surface, #151427));
+    --starry-panel: rgb(73 57 123 / 18%);
+    --starry-glass: rgb(38 31 65 / 60%);
+    --starry-halo: 0 1px 3px rgb(9 6 26 / 62%);
+    --starry-gloom: rgb(116 79 206 / 19%);
+  }
+  &:is([data-starry-tone="dark"],[data-starry-tone="light"]) {
+    background-color: var(--starry-base) !important;
+    background-image: radial-gradient(ellipse at 6% 0%, var(--starry-gloom), transparent 62%) !important;
+  }
+}
+
+/* Follow the shell's own frame markers. The incoming frame can be painted
+   while its predecessor is still retained in a hidden branch. */
+#root[data-starry-surface="library"]:not([data-starry-tone="plain"]) [data-app-shell-frame="true"] {
+  --codex-titlebar-tint: transparent;
+  &,
+  & > [data-app-shell-workspace-row="true"],
+  & > [data-app-shell-workspace-row] > :is([data-app-shell-surface-backing],[data-app-shell-page-surface])[aria-hidden="true"],
+  & main[data-app-shell-main-surface="default"],
+  & main[data-app-shell-main-surface="default"] [data-app-shell-main-pane="true"],
+  & main[data-app-shell-main-surface="default"] > div:has(> [data-app-shell-main-pane="true"])::before,
+  & [data-app-shell-fade="true"]:not([role="dialog"] *) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+  & :is([data-app-shell-titlebar="true"][data-pip-obstacle="app-shell-header"],
+       [data-app-shell-main-titlebar],[data-app-shell-application-menu-bar="true"]):not([role="dialog"] *,[data-app-shell-floating-left-panel] *) {
+    background-color: transparent !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    text-shadow: var(--starry-halo);
+  }
+
+  & .app-shell-left-panel:not([data-app-shell-floating-left-panel],[role="dialog"] *) {
+    background-color: var(--starry-panel) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    & :is(#app-shell-sidebar,.sidebar-navigation,[data-sidebar-navigation-root],nav[data-app-navigation-rail]):not([data-app-shell-floating-left-panel] *,[role="dialog"] *) {
+      background-color: transparent !important;
+      background-image: none !important;
+      text-shadow: var(--starry-halo);
+    }
+  }
+  /* Clear the footer's decorative fade and solid strip separately. Custom
+     composer fills and drop targets still belong to the client. */
+  & main[data-app-shell-main-surface="default"] {
+    & [data-thread-scroll-footer="true"]:not(:has([data-thread-focus-mode],[data-thread-footer-opaque]),[role="dialog"] *,[data-app-shell-active-page="false"] *) {
+      & [data-thread-composer-backdrop],
+      & > [aria-hidden="true"].pointer-events-none.bg-surface,
+      &:has([data-thread-composer-backdrop])::before,
+      &:has([data-thread-composer-backdrop])::after {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    }
+    & :is([class^="footer-"],[class*=" footer-"]):has([data-thread-composer-backdrop] [data-composer-body]):not(:has([data-thread-footer-opaque],[data-thread-focus-mode]),[role="dialog"] *) {
+      &::before, &::after {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    }
+    & :is([data-composer-surface-variant="default"],[data-composer-surface-variant="opaque"],
+       [data-composer-surface-variant="secondary"]):not([data-composer-drag-active],[data-composer-inline],
+       [data-thread-footer-opaque] *,[data-comment-layout="floating"] *,[role="dialog"] *,
+       [data-app-shell-floating-left-panel] *,[data-app-shell-active-page="false"] *) {
+      --composer-layout-surface-background: var(--starry-glass) !important;
+      --composer-layout-surface-fill: var(--starry-glass) !important;
+      --composer-layout-surface-backdrop-filter: blur(12px) !important;
+    }
+  }
+}
+
+/* Dot home, its embedded messaging workspace and the two settings layouts.
+   Do not change the client's surface tokens: cards, messages, editors and
+   confirmation dialogs all rely on them. */
+#root[data-starry-surface="library"]:not([data-starry-tone="plain"]) {
+  & :is(
+    [data-app-shell-workspace-row="true"] main.flex.h-full.w-full.flex-col.overflow-y-auto:is(.bg-surface,.bg-surface-card),
+    .messaging-root.messaging-embedded:not([data-floating]),
+    .messaging-root.messaging-embedded:not([data-floating]) > .workspace,
+    .messaging-root.messaging-embedded:not([data-floating]) > .workspace > .thread-pane,
+    .messaging-root.messaging-embedded:not([data-floating]) > .thread-pane,
+    [data-settings-panel],
+    [data-settings-panel] .flex.h-full.flex-col.electron\:bg-surface
+  ):not([role="dialog"],[role="dialog"] *,[data-app-shell-floating-left-panel] *) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+}
+
+/* Dot draws the header fade in an anchor-positioned portal. Only remove
+   its decorative paint, never the avatar or the controls sharing the anchor. */
+body:has(#root[data-starry-surface="library"]:not([data-starry-tone="plain"])
+    .messaging-root.messaging-embedded:not([data-floating],[data-app-shell-active-page="false"] *))
+  [aria-hidden="true"].pointer-events-none:is(
+    [style*="--orbit-messaging-header-"][class*="--app-shell-content-fade"],
+    .h-36.text-surface[class*="--app-shell-content-fade"][class*="anchor-size(width)"]
+  ):not([role="dialog"] *,[data-floating] *) {
+  background: transparent !important;
+}
+
+/* Fade the transcript's alpha, so the original street remains visible
+   behind either end. Limit both ramps on short windows. */
+#root[data-starry-surface="library"]:not([data-starry-tone="plain"])
+    .messaging-root.messaging-embedded:not([data-floating],[role="dialog"] *,[data-app-shell-floating-left-panel] *)
+    .thread-pane {
+  & > .conversation-viewport > .messages-scroll[data-role="messages-scroll"],
+  & > .messages-scroll[data-role="messages-scroll"] {
+    --starry-top: min(32%, max(20px, var(--messaging-header-inset, 0px)));
+    --starry-bottom: min(42%, var(--starry-dot-footer, 4rem));
+    mask-image: linear-gradient(to bottom,
+      transparent 0,
+      transparent max(0px, calc(var(--starry-top) - 64px)),
+      rgb(0 0 0 / 32%) max(calc(var(--starry-top) * .35), calc(var(--starry-top) - 36px)),
+      #000 var(--starry-top),
+      #000 calc(100% - var(--starry-bottom) - min(4%, 20px)),
+      rgb(0 0 0 / 38%) calc(100% - var(--starry-bottom) - min(1%, 4px)),
+      transparent calc(100% - var(--starry-bottom) + min(2%, 8px)),
+      transparent 100%) !important;
+  }
+  & > .conversation-footer {
+    & .composer-wrap:not([data-has-composer-surface]) {
+      border-bottom-color: transparent !important;
+    }
+    & [data-dot-composer] > [class*="transcriptBackdrop-"] > [aria-hidden="true"].pointer-events-none,
+    & [data-dot-composer] > .pointer-events-none.absolute.inset-x-0 > [aria-hidden="true"].from-surface,
+    & .composer-disclaimer-above > [aria-hidden="true"].pointer-events-none.bg-surface,
+    & .composer-disclaimer {
+      background: transparent !important;
+    }
+  }
+}
+
+/* The shared directory header paints ::before. Some directories omit
+   search entirely. Diff headers also set data-sticky and must stay native. */
+#root[data-starry-surface="library"][data-starry-tone="dark"]
+    [data-sticky]:not([data-sticky="false"],[data-diffs-header],[role="dialog"] *,[data-floating] *):is(
+      [class^="shell-"],[class*=" shell-"],[data-expand-search="true"],[data-scroll-collapse="true"],
+      :has(input:is(#plugins-store-page-search,#plugins-page-search,#plugins-page-manage-search))
+    ) {
+  &::before {
+    background: rgb(35 27 62 / 32%) !important;
+    backdrop-filter: blur(12px) !important;
+  }
+  &[data-scrolled="true"]::before {
+    background: rgb(35 27 62 / 68%) !important;
+    backdrop-filter: blur(16px) !important;
+  }
+  & .border-primary-outline:has(> input[type="text"]) {
+    background-color: rgb(35 27 62 / 36%) !important;
+    border-color: var(--starry-rim) !important;
+    &:focus-within { border-color: #c5a4ff !important; }
+  }
+}
+
+/* Remove the backing only from identifiable page shells. Keep the
+   scroller, clipping and sticky positioning owned by the client. */
+#root[data-starry-surface="library"][data-starry-tone="dark"] {
+  & .flex.h-full.min-h-0.flex-col.bg-surface.text-default:has(#projects-index-search,[data-projects-header] + [data-projects-rows]),
+  & .flex.h-full.min-h-0.flex-col:is(.bg-surface,[class~="electron:bg-surface"]):has(> [data-profile-scroll]),
+  & [data-new-tab-scroll-root].bg-surface,
+  & .flex.h-full.min-h-0.flex-col.overflow-x-hidden.overflow-y-auto.bg-surface.p-2.select-none:has(
+      > .flex.flex-1.flex-col.justify-center > .sticky.top-0.z-10.flex-col.gap-6.bg-surface
+    ) {
+    background-color: transparent !important;
+  }
+  & .sticky.z-30.bg-surface[class~="after:from-surface"][class~="after:to-transparent"]:not([role="dialog"] *,[data-floating] *),
+  & [data-profile-scroll] > .sticky.top-0.z-30.bg-surface,
+  & :is([data-new-tab-scroll-root],.overflow-x-hidden.overflow-y-auto.p-2.select-none)
+      > .flex.flex-1.flex-col.justify-center > .sticky.top-0.z-10.flex-col.gap-6.bg-surface,
+  & .sticky.top-0.bg-surface[class~="@container/query-header"],
+  & aside.sticky.top-0.bg-surface:has(#pull-request-code-file-search) {
+    background-color: rgb(35 27 62 / 68%) !important;
+    backdrop-filter: blur(16px) !important;
+    &[class~="after:from-surface"]::after {
+      background-image: linear-gradient(to bottom, rgb(35 27 62 / 40%), transparent) !important;
+    }
+  }
+}
+
+/* These surfaces may be mounted alongside #root in a portal. Keep the
+   palette wrapper clear and blur only the panel that contains its items. */
+body:has(#root[data-starry-surface="library"][data-starry-tone="dark"]) {
+  & :is(#root,.settings-dialog,[data-settings-panel]) .h-page-search.bg-page-search.border-primary-outline:has(> input[type="text"]) {
+    background-color: rgb(35 27 62 / 36%) !important;
+    border-color: var(--starry-rim) !important;
+    &:focus-within { border-color: #c5a4ff !important; }
+  }
+  & .command-menu-dialog :is([cmdk-root],[data-cmdk-root]):not([data-command-menu-variant="standalone"]),
+  & .unified-search-dialog .unified-search-surface[data-instant-menu] {
+    background: rgb(29 23 53 / 78%) !important;
+    backdrop-filter: blur(18px) !important;
+    outline: 1px solid var(--starry-rim) !important;
+    outline-offset: -1px;
+  }
+  & .dot-activity-surface,
+  & [data-app-shell-titlebar] > :has([data-dot-activity-header-surface]),
+  & [data-content-search-bar="true"] > .grid.bg-surface-secondary,
+  & aside[data-app-shell-floating-left-panel="true"].bg-surface,
+  & [role="dialog"].sidebar-navigation.bg-surface-elevated-secondary,
+  & aside[data-plugin-contextual-sidebar].bg-surface,
+  & #plugin-contextual-sidebar:is(aside,[role="dialog"]).bg-surface:has(nav[data-plugin-contextual-navigation]) {
+    background-color: rgb(35 27 62 / 70%) !important;
+    backdrop-filter: blur(16px) !important;
+  }
+
+  /* Sticky table headings and Save row. Cells on the permissions page
+     have their own solid fill. Leave data rows and form fields alone. */
+  & .scroll-py-2.overflow-auto.rounded-xl > table.border-collapse > thead.sticky.top-0.bg-surface.text-codex-description,
+  & [class~="@container/permissions"] > table[data-page-size] > thead.bg-surface,
+  & form[novalidate].flex.flex-col.gap-4 > .sticky.bottom-0.min-h-21.border-t.bg-surface:has(> button[type="submit"]) {
+    background-color: rgb(35 27 62 / 75%) !important;
+    backdrop-filter: blur(16px) !important;
+  }
+  & [class~="@container/permissions"] > table[data-page-size] > thead.bg-surface > tr > th {
+    background-color: transparent !important;
+    /* Pinned cells can overlap other column labels on a narrow window. */
+    &.sticky { background-color: rgb(35 27 62 / 86%) !important; }
+  }
+}
+
+/* The mode switcher lives in a portal. Identify its paired label and
+   description without depending on language, generated IDs or class hashes.
+   Only floating summary panels carry the raised background utility. */
+body:has(#root[data-starry-surface="library"][data-starry-tone="dark"]) {
+  & [role="menu"].bg-codex-application-menu,
+  & [role="menu"][data-radix-menu-content]:is(.bg-surface-elevated-secondary,[class~="bg-surface-elevated-secondary/90"]),
+  & [class*="ModelPickerDropdownContent-"]:has([data-model-picker-view]),
+  & [role="menu"][data-compact]:has(
+      [role="menuitem"] span.font-openai-sans.truncate.leading-4 + span.truncate.leading-4.text-codex-description
+    ),
+  & :is([data-summary-panel-variant="summary"],[data-summary-panel-variant="flush"]).bg-surface-elevated-secondary {
+    background: rgb(35 27 62 / 70%) !important;
+    backdrop-filter: blur(16px) !important;
+    outline: 1px solid rgb(202 181 255 / 32%) !important;
+    outline-offset: -1px;
+  }
+}
+
+/* Account and Help are separate Radix portals. Require the open profile
+   trigger as well as the menu geometry. No generated IDs or label text. */
+body:has(#root[data-starry-surface="library"][data-starry-tone="dark"]) {
+  --starry-rim: rgb(202 181 255 / 32%);
+  --starry-hover: rgb(169 133 255 / 18%);
+  &:has(#root [aria-haspopup="menu"][aria-expanded="true"][class*="data-profile-label-with-subtitle"]) {
+    & [role="menu"][data-radix-menu-content][aria-labelledby]:is(
+        [style*="--padding-row-cell-x"], .w-57, [class*="--dropdown-overlay-width"],
+        [class*="--app-menu-min-width"]
+      ) {
+      background: rgb(35 27 62 / 70%) !important;
+      backdrop-filter: blur(16px) !important;
+      box-shadow: inset 0 0 0 1px var(--starry-rim), 0 8px 26px rgb(9 6 26 / 24%) !important;
+      & [role="menuitem"]:is([data-highlighted],[data-state="open"],:hover):not([aria-disabled="true"],[data-disabled]) {
+        background-color: var(--starry-hover) !important;
+      }
+    }
+  }
+
+  /* The empty/loading view shares the same tall shell and scrolling region
+     but has no memory sections yet. Exclude the outer settings dialog. */
+  & [role="dialog"]:not(.settings-dialog):is(
+      :has([data-memory-section-id]),
+      [class~="w-[680px]"][class*="92vh,800px"]:has(.scroll-py-2 > table.border-collapse > thead.sticky.bg-surface.text-codex-description),
+      [class~="w-[680px]"][class*="92vh,800px"]:has(.pe-14.border-b):has([role="region"].overscroll-contain)
+    ) {
+    background: rgb(29 23 53 / 82%) !important;
+    backdrop-filter: blur(20px) !important;
+    outline: 1px solid var(--starry-rim) !important;
+    outline-offset: -1px;
+    & form [data-composer-layout] {
+      --composer-layout-surface-background: rgb(201 182 255 / 12%) !important;
+    }
+  }
+
+  /* Only the collection tiles, never the sprite, its click target, or
+     unrelated settings grids. Leave the button's focus indicator intact. */
+  & fieldset:has([data-settings-search-entry="pets-collection"])
+      .grid > .bg-surface.min-h-56.rounded-2xl:has(> button[aria-pressed]) {
+    background: rgb(38 31 65 / 60%) !important;
+    backdrop-filter: blur(14px) !important;
+    border-color: var(--starry-rim) !important;
+    &:hover {
+      background-color: rgb(65 46 103 / 68%) !important;
+      border-color: rgb(201 179 255 / 60%) !important;
+    }
+    &:has(> button[aria-pressed="true"]) {
+      border-color: #c5a4ff !important;
+      box-shadow: 0 0 0 1px #af86ff, inset 0 0 22px rgb(162 119 255 / 18%) !important;
+    }
+    & [data-avatar-overlay-native-surface-id="mini-tile-preview"] {
+      background: rgb(35 27 62 / 75%) !important;
+      box-shadow: inset 0 0 0 1px var(--starry-rim) !important;
+      backdrop-filter: none !important;
+    }
+  }
+
+  /* The settings preview is inert. Paint its three controls as one pill,
+     without touching the separate desktop companion or its live toolbar. */
+  & section.select-none [inert][aria-hidden="true"].w-96 [data-quick-chat-glass-group="true"] {
+    background: rgb(35 27 62 / 75%) !important;
+    backdrop-filter: blur(16px) !important;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--starry-rim), 0 4px 14px rgb(9 6 26 / 20%) !important;
+    & [data-avatar-overlay-native-surface-id]:is(
+        [data-avatar-overlay-native-surface-id="composer"],
+        [data-avatar-overlay-native-surface-id="voice-controls"],
+        [data-avatar-overlay-native-surface-id="mascot-badge"]
+      ) {
+      background: transparent !important;
+      backdrop-filter: none !important;
+      box-shadow: none !important;
+    }
+  }
+}
+
+/* The desktop settings dialog is a portal, often a sibling of #root. Let
+   the original wallpaper show through it without painting a second copy. */
+body:has(#root[data-starry-surface="library"][data-starry-tone="dark"]) {
+  --starry-settings-fill: rgb(25 21 46 / 46%);
+  --starry-settings-sidebar: rgb(73 57 123 / 26%);
+}
+body:has(#root[data-starry-surface="library"][data-starry-tone="light"]) {
+  --starry-settings-fill: rgb(249 247 255 / 52%);
+  --starry-settings-sidebar: rgb(207 195 247 / 26%);
+}
+body:has(#root[data-starry-surface="library"]:is([data-starry-tone="dark"],[data-starry-tone="light"])) {
+  & .settings-dialog-backdrop {
+    background: rgb(12 9 30 / 10%) !important;
+    backdrop-filter: blur(2px) !important;
+  }
+  & .settings-dialog {
+    background: var(--starry-settings-fill) !important;
+    & .settings-dialog-sidebar { background: var(--starry-settings-sidebar) !important; }
+    & :is([data-settings-panel],.settings-dialog-content) {
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+  }
+  /* Suppress ghost text from the obscured conversation behind a modal.
+     Leave the modal, its overlay and the root artwork at full opacity. */
+  &:has(.settings-dialog[aria-modal="true"]:not([hidden],[data-state="closed"]))
+      #root [data-app-shell-frame="true"]:not(:has(.settings-dialog)) {
+    opacity: .12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root[data-starry-surface="library"] > [data-starry-art="v1"] { transition: none }
+}

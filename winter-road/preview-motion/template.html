@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>月下夜读 · 星夜藏书阁</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#070611;color:#f8f0ff;color-scheme:dark}
+body{display:grid;place-items:center;overflow:hidden;font:14px/1.5 "Microsoft YaHei UI",system-ui,sans-serif}
+#film{display:block;width:min(100vw,177.77778vh);height:auto;aspect-ratio:16/9}
+#notice{position:fixed;max-width:90%;padding:18px;text-align:center;letter-spacing:.08em}
+#notice:empty{display:none}
+nav{position:fixed;bottom:clamp(14px,4vh,56px);display:flex;align-items:center;gap:15px;width:min(740px,94vw);padding:12px 16px;background:linear-gradient(117deg,#1a152de8,#100e20c9);backdrop-filter:blur(20px);border:1px solid #ddc7ff36;border-radius:18px;box-shadow:0 12px 60px #06041377;transition:opacity .46s}
+nav.rest:not(:focus-within):not(:hover){opacity:0;pointer-events:none}
+button{font:inherit;border:none;border-radius:10px;cursor:pointer;color:#ebe4ff;background:transparent;padding:8px 11px;white-space:nowrap}
+button:hover{background:#c3a8ff22}
+button:focus-visible,input:focus-visible{outline:2px solid #d9c2ff;outline-offset:3px}
+.label{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.label svg{width:26px;height:34px;color:#d3a9ff}
+b{font:600 17px/1.35 SimSun,serif;letter-spacing:.15em}small{display:block;color:#c3b4d9;font-size:10px;letter-spacing:.25em}
+.seek{flex:1;display:flex;gap:11px;align-items:center;min-width:0}
+input{width:100%;min-width:52px;accent-color:#d2affe;cursor:pointer}
+output{font:12px ui-monospace,Consolas,monospace;color:#ddcfef;white-space:nowrap}
+#play{height:36px;width:36px;background:#d9baff;color:#221339;display:grid;place-content:center;border-radius:50%}
+button svg{width:19px;height:19px;display:block;fill:currentColor}
+.views{display:flex;background:#07051082;padding:3px;border-radius:11px}
+.views button{font-size:13px}
+[aria-pressed=true]{background:#a487d14f;color:white}
+@media(max-width:690px){.label,output{display:none}nav{gap:7px;padding:7px 9px}.views button{padding:7px 8px;font-size:12px}}
+</style>
+</head>
+<body>
+<canvas id="film" width="1600" height="900" aria-label="月光下，银发龙裔在藏书阁翻阅一本星图典籍"></canvas>
+<div id="notice" role="status">星夜藏书阁　·　月下夜读</div>
+<nav aria-label="动画预览">
+  <div class="label"><svg viewBox="0 0 32 40" fill="none" stroke="currentColor"><path d="M16 2C14 15 12 17 3 20Q14 22 16 38Q18 23 29 20Q18 18 16 2Z"/><path d="M8 8Q-2 20 8 32M24 8Q34 20 24 32"/><path d="M16 12L12 20L16 28L20 20Z" fill="currentColor"/></svg><div><b>月下夜读</b><small>星夜藏书阁</small></div></div>
+  <button id="play" aria-label="暂停"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 4H10V20H6ZM14 4H18V20H14Z"/></svg></button>
+  <div class="seek"><input type="range" aria-label="播放位置" id="position" min="0" max="16" step="0.01" value="0"><output id="stamp">00:00 / 00:16</output></div>
+  <div class="views"><button id="closeup" aria-pressed="true">人物特写</button><button id="wide" aria-pressed="false">全景</button></div>
+  <button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path fill="none" d="M8 3H3V8 M16 3H21V8 M21 16V21H16 M8 21H3V16"/></svg></button>
+</nav>
+<script id="library" type="application/octet-stream">data:image/png;base64,__PAINTING__</script>
+<script id="skeleton" type="x-shader/x-vertex">__POSE__</script>
+<script id="silhouette" type="application/octet-stream">__OUTLINE__</script>
+<script id="shading" type="x-shader/x-fragment">__PAINT__</script>
+<script>__SCENE__</script>
+</body>
+</html>

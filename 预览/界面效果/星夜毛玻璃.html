@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>星夜藏书阁 · 毛玻璃预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f6f3ff;background:#141026;font:15px/1.7 "Microsoft YaHei UI",sans-serif}
+#root{position:fixed;inset:0;pointer-events:none}
+#root::before{content:"";position:absolute;inset:0;background:url("../../winter-road/雪落长街-3840x2160.png") right center/cover no-repeat;opacity:.5}
+main{position:relative;width:min(650px,90vw);margin-left:clamp(20px,12vw,220px);padding:clamp(30px,10vh,124px) 0 32px}
+a,small{font-size:14px;color:#dfd7f9;text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:30px;margin:12px 0 18px;letter-spacing:.06em}
+button,input{color:inherit;font:inherit;border:0;background:transparent}
+button{cursor:pointer;text-align:left}
+button:focus-visible,input:focus-visible{outline:2px solid #e8d4ff;outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+nav button{border-radius:22px;padding:7px 18px;background:#1b163e80}
+nav button[aria-pressed=true]{background:#7855be}
+[hidden]{display:none!important}
+[role=dialog],[role=menu],.bg-surface,[data-quick-chat-glass-group],[data-avatar-overlay-native-surface-id]{background:#29292b}
+[role=dialog],[role=menu],.bg-surface{border-radius:16px}
+[role=dialog]{max-width:580px}
+.border-b{border-bottom:1px solid #ffffff22;padding:16px 24px;font-size:18px}
+[role=region]{padding:4px 24px;max-height:42vh;overflow:auto}
+h2{font-size:18px;margin:18px 0 4px}
+p{margin:0 0 12px;color:#ede9fa}
+form{padding:12px 24px 24px}
+[data-composer-layout]{background:var(--composer-layout-surface-background,#38383a);border-radius:32px;padding:10px 18px}
+input{width:100%}input::placeholder{color:#cac2df}
+#menus{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;--padding-row-cell-x:10px}
+[role=menu]{padding:8px;width:232px}
+[role=menu] button{display:flex;width:100%;justify-content:space-between;padding:6px 12px;border-radius:12px}
+[role=menu] span{color:#c8bfdc}
+[role=menu] strong{display:block;padding:7px 12px 10px}
+hr{border:0;border-top:1px solid #ffffff20;margin:5px}
+section.select-none{text-align:center;padding-bottom:16px}
+.glyph{display:block;font:42px/1.45 "Segoe UI Symbol",sans-serif;color:#e3d3ff}
+[data-quick-chat-glass-group]{display:inline-flex;overflow:hidden;height:40px;border-radius:20px}
+[data-avatar-overlay-native-surface-id]{display:grid;place-items:center;width:43px;font-size:18px}
+[data-quick-chat-glass-group] svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+[data-quick-chat-glass-group] span+span{border-left:1px solid #ffffff14}
+fieldset{min-width:0;margin:0;padding:0;border:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px}
+.bg-surface{border:1px solid #ffffff30}
+.grid button{width:100%;text-align:center;min-height:150px;border-radius:inherit}
+.grid strong{display:block;margin-top:8px}
+footer{margin-top:26px;color:#dfd7f9;font-size:13px}
+@media(max-width:760px){main{margin:auto}nav button{padding:6px 12px}.grid{gap:6px}.grid button{min-height:118px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){#root::before{display:none}}
+</style>
+<link rel="stylesheet" href="../../embedded/layer.css">
+<div id="root" data-starry-surface="library" data-starry-tone="dark" aria-hidden="true">
+  <button hidden id="profile" class="has-[[data-profile-label-with-subtitle]]:h-auto" aria-haspopup="menu" aria-expanded="false" aria-controls="account"></button>
+</div>
+<main>
+  <a href="../../内嵌壁纸预览.html">‹　星夜藏书阁</a>
+  <h1>毛玻璃预览</h1>
+  <nav aria-label="选择预览区域">
+    <button data-view="pets" aria-pressed="true">智能伙伴</button>
+    <button data-view="menus" aria-pressed="false">账户与帮助</button>
+    <button data-view="memory" aria-pressed="false">记忆摘要</button>
+  </nav>
+  <div id="pets">
+    <section class="select-none"><div class="w-96" inert aria-hidden="true">
+      <span class="glyph" id="chosen">☾</span>
+      <div data-quick-chat-glass-group="true" role="group">
+        <span data-avatar-overlay-native-surface-id="composer"><svg viewBox="0 0 24 24"><path d="M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5M9 15l.7-3L18 3.7a1.8 1.8 0 0 1 2.6 2.6L12.3 14.6Z"/></svg></span>
+        <span data-avatar-overlay-native-surface-id="voice-controls"><svg viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/></svg></span>
+        <span data-avatar-overlay-native-surface-id="mascot-badge"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+      </div>
+    </div></section>
+    <fieldset><strong data-settings-search-entry="pets-collection">我的智能伙伴</strong>
+      <div class="grid">
+        <div class="bg-surface min-h-56 rounded-2xl"><button aria-pressed="true"><span class="glyph">☾</span><strong>新月</strong></button></div>
+        <div class="bg-surface min-h-56 rounded-2xl"><button aria-pressed="false"><span class="glyph">❄</span><strong>初雪</strong></button></div>
+        <div class="bg-surface min-h-56 rounded-2xl"><button aria-pressed="false"><span class="glyph">✧</span><strong>星芒</strong></button></div>
+      </div>
+    </fieldset>
+  </div>
+  <div id="menus" hidden>
+    <div id="account" role="menu" data-radix-menu-content aria-labelledby="profile" style="width:calc(270px - 2 * var(--padding-row-cell-x, var(--padding-row-x)))">
+      <strong>访客</strong><hr>
+      <button role="menuitem">显示智能伙伴<span>Alt+Win+P</span></button>
+      <button role="menuitem">个性化</button><button role="menuitem">个人资料</button>
+      <button role="menuitem">设置<span>Ctrl+,</span></button><hr>
+      <button role="menuitem" id="helpTrigger" aria-haspopup="menu" aria-expanded="true" aria-controls="help" data-state="open">帮助<span>›</span></button>
+      <button role="menuitem">退出登录</button>
+    </div>
+    <div id="help" role="menu" data-radix-menu-content aria-labelledby="helpTrigger" class="min-w-[var(--app-menu-min-width,220px)]">
+      <button role="menuitem">新功能</button><hr>
+      <button role="menuitem">设置远程连接</button>
+      <button role="menuitem">键盘快捷键<span>Ctrl+/</span></button>
+      <button role="menuitem">用户指南<span>↗</span></button>
+      <button role="menuitem">隐私中心<span>↗</span></button>
+    </div>
+  </div>
+  <div role="dialog" id="memory" class="w-[680px] h-[min(92vh,800px)]" aria-labelledby="memoryTitle" hidden>
+    <div class="border-b pe-14" id="memoryTitle">记忆摘要　<small>示例</small></div>
+    <div role="region" class="overscroll-contain" aria-label="示例内容">
+      <div data-memory-section-id="sample">
+        <h2>冬日微风</h2><p>雪落在街边的树枝上。路灯刚亮，远处的窗户里透出一小片暖光。</p>
+        <h2>画面细节</h2><p>人物抱着书，银白的发丝和围巾随风轻摆。呼出的白雾在空中停留片刻，又慢慢散开。</p>
+      </div>
+    </div>
+    <form><div data-composer-layout="single"><input placeholder="询问或更新" aria-label="本地试写" autocomplete="off"></div></form>
+  </div>
+  <footer>离线示意 · 使用静态雪景和示例内容，所有操作仅用于预览。</footer>
+</main>
+<script>
+const find = id => document.getElementById(id);
+const contrast = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+function theme(){find('root').dataset.starryTone=contrast.matches?'plain':'dark'}
+contrast.onchange=theme;
+theme();
+const choices=document.querySelectorAll('[data-view]');
+for(const button of choices) button.onclick=()=>{
+  for(const entry of choices){
+    entry.setAttribute('aria-pressed',String(entry===button));
+    find(entry.dataset.view).hidden=entry!==button;
+  }
+  find('profile').setAttribute('aria-expanded',String(button.dataset.view==='menus'));
+};
+find('helpTrigger').onclick=()=>{
+  const hide=find('help').hidden=!find('help').hidden;
+  find('helpTrigger').setAttribute('aria-expanded',String(!hide));
+  find('helpTrigger').dataset.state=hide?'closed':'open';
+};
+const cards=document.querySelectorAll('.grid button');
+for(const card of cards) card.onclick=()=>{
+  for(const item of cards) item.setAttribute('aria-pressed',String(item===card));
+  find('chosen').textContent=card.querySelector('.glyph').textContent;
+};
+document.querySelector('form').onsubmit=event=>event.preventDefault();
+</script>
+</html>
