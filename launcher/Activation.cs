@@ -61,8 +61,8 @@ internal static class Activation
         }
     }
 
-    // Read the executable of the same registered App. The execution alias
-    // changes Electron's profile name on this machine, so do not use it.
+    // Resolve the installed image for path checks and legacy activation tests.
+    // The wallpaper host launches via the package alias with this image as argv[0].
     internal static string InstalledExecutable()
     {
         const int insufficientBuffer=122;

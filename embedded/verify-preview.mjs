@@ -165,6 +165,11 @@ await inBrowser(async ({send, evaluate, delay}) => {
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   await checkSnow(true);
   assert.equal(await hasPaint('[data-app-shell-frame]'),false);
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await wait(filmCount+'===0');
+  await click('[data-mode=glow]');
+  await checkSnow(true);
+  assert.ok(await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"));
   await click('[data-mode=still]');
   await wait(filmCount+'===0');
   await wait(windCount+'===0');
@@ -172,9 +177,15 @@ await inBrowser(async ({send, evaluate, delay}) => {
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('${portrait}')).visibility`),'visible');
   await click('[data-mode=glow]');
   await checkSnow(true);
-  await evaluate('window.dispatchEvent(new Event("blur"))');
-  await checkSnow(false);
-  await evaluate('window.dispatchEvent(new Event("focus"))');
+  // Dispatching blur alone leaves the headless document focused. Model both
+  // signals while a media change triggers a real focus-state reconciliation.
+  await evaluate('document.hasFocus=()=>false; window.dispatchEvent(new Event("blur"))');
+  try {
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    await checkSnow(false);
+  } finally {
+    await evaluate('delete document.hasFocus; window.dispatchEvent(new Event("focus"))');
+  }
   await checkSnow(true);
   for (const pct of [5,60,35,50]) {
     await evaluate('document.querySelector("#opacity").value='+pct+';document.querySelector("#opacity").dispatchEvent(new Event("input"))');

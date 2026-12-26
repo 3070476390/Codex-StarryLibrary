@@ -73,6 +73,11 @@ await inBrowser(async({send,evaluate,delay})=>{
     document.body.append(test);
   });
   await menu('#account');
+  // Test each panel width without the rail class or inline sidebar width.
+  for(const width of ['w-[var(--dropdown-overlay-width)]','w-[var(--dropdown-overlay-panel-width)]']){
+    await run(cls=>{document.getElementById('account').className=cls;},width);
+    await menu('#account');
+  }
   for(const sel of ['#other','#confirm','#live','#generic'])await plain(sel);
   await view('memory');
   await plain('#account');

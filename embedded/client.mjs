@@ -1,8 +1,8 @@
 // This is the only launch target. Resolve the registered Windows Store app
 // rather than accepting arbitrary executables, arguments or debugger URLs.
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,existsSync} from 'node:fs';
-import {join,dirname} from 'node:path';
+import {mkdtempSync,mkdirSync,existsSync,readlinkSync} from 'node:fs';
+import {join,dirname,isAbsolute} from 'node:path';
 import {tmpdir} from 'node:os';
 import {StringDecoder} from 'node:string_decoder';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -14,7 +14,10 @@ export function installed() {
     $a=Get-AppxPackage -Name OpenAI.Codex
     if($a.PackageFamilyName -ne 'OpenAI.Codex_2p2nqsd0c76g0'){throw 'Package'}
     $m=(Get-AppxPackageManifest -Package $a.PackageFullName).Package.Applications.Application
-    $rel=($m | Where-Object {$_.Id -eq 'App'}).Executable
+    $app=$m | Where-Object {$_.Id -eq 'App'}
+    $rel=$app.Executable
+    $aliasNode=$app.SelectSingleNode(".//*[local-name()='Extension' and @Category='windows.appExecutionAlias']//*[local-name()='ExecutionAlias' and @Alias='chatgpt-desktop.exe']")
+    if(!$aliasNode){throw 'No main app execution alias'}
     if($rel -notmatch '^app[\\/](ChatGPT|Codex)\.exe$'){throw 'Entry point'}
     $path=(Resolve-Path -LiteralPath (Join-Path $a.InstallLocation $rel)).Path
     $sig=Get-AuthenticodeSignature -LiteralPath $path
@@ -27,21 +30,33 @@ export function installed() {
     ['-NoLogo','-NonInteractive','-NoProfile','-Command',script],
     {windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:12000,encoding:'utf8'}).replace(/^\uFEFF/,'').trim();
   if(!/\\OpenAI\.Codex_[^\\]+__2p2nqsd0c76g0\\app\\(?:ChatGPT|Codex)\.exe$/i.test(exe)||!existsSync(exe))throw Error('target');
-  return exe;
+  // Launch via the package-specific App execution alias. Direct CreateProcess
+  // on the image drops the MSIX identity needed by Skydive. Never search PATH.
+  const local=process.env.LOCALAPPDATA;
+  if(!local || !isAbsolute(local))throw Error('package-alias');
+  const alias=join(local,'Microsoft','WindowsApps','OpenAI.Codex_2p2nqsd0c76g0','chatgpt-desktop.exe');
+  let target;
+  try {target=readlinkSync(alias);} catch {throw Error('package-alias');}
+  if(target.toLowerCase()!==exe.toLowerCase())throw Error('package-alias');
+  return {exe,alias};
 }
 
 export function startClient(isolated, onLaunch) {
-  const exe=installed();
+  const {exe,alias}=installed();
   const flags=['--remote-debugging-pipe'];
   const env={...process.env};
   let profile;
   if(isolated) {
     profile=mkdtempSync(join(tmpdir(),'StarryCodexLab-'));
     env.CODEX_HOME=join(profile,'home');
+    env.CODEX_ELECTRON_USER_DATA_PATH=join(profile,'profile');
     mkdirSync(env.CODEX_HOME);
-    flags.push('--user-data-dir='+join(profile,'profile'),'--no-first-run','--no-default-browser-check','--disable-sync');
+    mkdirSync(env.CODEX_ELECTRON_USER_DATA_PATH);
+    flags.push('--user-data-dir='+env.CODEX_ELECTRON_USER_DATA_PATH,'--no-first-run','--no-default-browser-check','--disable-sync');
   }
-  const child=spawn(exe,flags,{cwd:dirname(exe),env,stdio:['ignore','ignore','ignore','pipe','pipe']});
+  // Keep Electron's regular argv[0] and working directory. Only the isolated
+  // trial above overrides the profile. Failure falls back to AppId in C#.
+  const child=spawn(alias,flags,{argv0:exe,cwd:dirname(exe),env,stdio:['ignore','ignore','ignore','pipe','pipe']});
   child.on('error',()=>{});
   if(!child.pid)throw Error('launch');
   onLaunch(child.pid,profile);

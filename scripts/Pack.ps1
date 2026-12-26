@@ -17,7 +17,7 @@ $items = @(
     'portable/使用说明.txt','portable/壁纸设置.cmd','portable/仅预览启动动画.cmd','portable/环境检查.cmd',
     'theme/星夜-深色.txt','theme/月白-浅色.txt',
     'winter-road/雪落长街-3840x2160.png',
-    'embedded/host.mjs','embedded/client.mjs','embedded/surface.mjs','embedded/renderer.mjs',
+    'embedded/host.mjs','embedded/start-menu.mjs','embedded/client.mjs','embedded/surface.mjs','embedded/renderer.mjs',
     'embedded/layer.js','embedded/layer.css','embedded/winter-art.js'
 )
 foreach ($item in $items) {

@@ -73,8 +73,8 @@ internal static class MotionTests
             if(!Placement.GetWindowRect(overlay,out actual) || GetWindowRgn(overlay,region)==0) return;
             int w=actual.Width,h=actual.Height;
             SceneFrame.Layout(layout,w,h);
-            int x=(int)Math.Round(layout[0]+layout[2]*(layout[4]+210*layout[6]));
-            int y=(int)Math.Round(layout[1]+layout[2]*(layout[5]+143*layout[6]));
+            Ripple origin=Ripple.At(layout,w,h,1);
+            int x=origin.X,y=origin.Y;
             bool center=PtInRegion(region,x,y);
             bool corner=PtInRegion(region,x<w/2?w-32:32,y<h/2?h-32:32);
             if(center && corner && elapsed.Elapsed.TotalSeconds<6.8) covered=true;

@@ -21,6 +21,9 @@ internal static class EmbeddedWallpaper
         "nodejs","node.exe");
     static Process host;
     static bool ready;
+    // PID is the first line. The second belongs only to this cold launch.
+    static volatile string plate="unavailable";
+    internal static string Plate {get{return plate;}}
     static readonly object gate=new object();
 
     static void Save(string mode,int level)
@@ -53,6 +56,7 @@ internal static class EmbeddedWallpaper
             UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,
             WorkingDirectory=Root,RedirectStandardOutput=true,RedirectStandardInput=true
         };
+        if(!test && !lab)info.EnvironmentVariables["STARRY_PROGRAMS"]=StartMenuLink.Programs;
         return info;
     }
     static int Start()
@@ -66,6 +70,7 @@ internal static class EmbeddedWallpaper
             throw new InvalidOperationException("内嵌壁纸服务未能启动 Codex。");
         }
         lock(gate) {
+            plate="pending";
             host=worker;
             if(ready)SignalHost();
         }
@@ -74,13 +79,22 @@ internal static class EmbeddedWallpaper
     static void SignalHost()
     {
         if(host==null)return;
-        try {
-            host.StandardInput.WriteLine("ready");
-            host.StandardInput.Close();
-        } catch(IOException){} catch(InvalidOperationException){}
-        // Release only our launcher handles. The host stays with Codex.
-        host.Dispose();
+        var worker=host;
         host=null;
+        try {
+            worker.StandardInput.WriteLine("ready");
+            worker.StandardInput.Close();
+        } catch(IOException){} catch(InvalidOperationException){}
+        // Never block the render thread or wait for the motion worker. If the
+        // splash exits first, the wallpaper service continues with the app.
+        Task.Run(delegate {
+            try {
+                string ack=worker.StandardOutput.ReadLine();
+                plate=ack=="plate-ready"?"visible":ack=="plate-skip"?"skipped":"disconnected";
+            } catch(IOException) {plate="disconnected";}
+              catch(InvalidOperationException) {plate="disconnected";}
+            finally {worker.Dispose();}
+        });
     }
     internal static void Ready()
     {

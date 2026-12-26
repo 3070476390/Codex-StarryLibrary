@@ -36,13 +36,25 @@
   --codex-titlebar-tint: transparent;
   &,
   & > [data-app-shell-workspace-row="true"],
-  & > [data-app-shell-workspace-row] > :is([data-app-shell-surface-backing],[data-app-shell-page-surface])[aria-hidden="true"],
+  & > [data-app-shell-workspace-row] > [data-app-shell-page-surface]:is([aria-hidden="true"],.contents),
   & main[data-app-shell-main-surface="default"],
   & main[data-app-shell-main-surface="default"] [data-app-shell-main-pane="true"],
   & main[data-app-shell-main-surface="default"] > div:has(> [data-app-shell-main-pane="true"])::before,
   & [data-app-shell-fade="true"]:not([role="dialog"] *) {
     background-color: transparent !important;
     background-image: none !important;
+  }
+  /* Older builds color the backing. In 26.1218 it can be nested inside
+     a page wrapper and its ::before paints the entire workspace. Keep
+     ::after, which draws only the native rounded outline. */
+  & > [data-app-shell-workspace-row="true"]
+      [data-app-shell-surface-backing="true"][aria-hidden="true"]:not(
+        [role="dialog"] *,[data-floating] *,[data-app-shell-floating-left-panel] *) {
+    &, &::before {
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+    &::before { content: none !important; }
   }
   & :is([data-app-shell-titlebar="true"][data-pip-obstacle="app-shell-header"],
        [data-app-shell-main-titlebar],[data-app-shell-application-menu-bar="true"]):not([role="dialog"] *,[data-app-shell-floating-left-panel] *) {
@@ -87,6 +99,27 @@
       --composer-layout-surface-background: var(--starry-glass) !important;
       --composer-layout-surface-fill: var(--starry-glass) !important;
       --composer-layout-surface-backdrop-filter: blur(12px) !important;
+    }
+  }
+}
+
+/* Limit overrides to page-sized containers. Inactive feed content and
+   floating previews retain the client fill and their own transition. */
+#root[data-starry-surface="library"]:not([data-starry-tone="plain"])
+    [data-app-shell-frame="true"] > [data-app-shell-workspace-row="true"] {
+  & :is(
+    section[aria-labelledby="orbit-introduction-title"].relative.isolate.h-full.min-h-0.bg-surface,
+    [data-home-feed-viewport] > .absolute.inset-0.min-h-0.bg-surface:is([class^="Feed-"],[class*=" Feed-"])
+  ):not([inert],[aria-hidden="true"],[role="dialog"] *,[data-floating] *,
+      [data-app-shell-floating-left-panel] *,[data-app-shell-active-page="false"] *) {
+    background-color: transparent !important;
+  }
+  & [role="presentation"][class~="@container/app-shell-detail-panel"].flex.h-full.min-h-0.flex-col.bg-surface:not(
+      [role="dialog"] *,[data-floating] *,[data-app-shell-floating-left-panel] *) {
+    background-color: var(--starry-glass) !important;
+    backdrop-filter: blur(16px) !important;
+    & > .pointer-events-none.absolute.inset-x-0.bottom-0.bg-gradient-to-t.from-surface {
+      background-image: linear-gradient(to top, var(--starry-glass) 50%, transparent) !important;
     }
   }
 }
@@ -190,7 +223,10 @@ body:has(#root[data-starry-surface="library"]:not([data-starry-tone="plain"])
   & :is([data-new-tab-scroll-root],.overflow-x-hidden.overflow-y-auto.p-2.select-none)
       > .flex.flex-1.flex-col.justify-center > .sticky.top-0.z-10.flex-col.gap-6.bg-surface,
   & .sticky.top-0.bg-surface[class~="@container/query-header"],
-  & aside.sticky.top-0.bg-surface:has(#pull-request-code-file-search) {
+  & aside.sticky.top-0.bg-surface:has(#pull-request-code-file-search),
+  & [data-pull-request-changes] aside[aria-label].relative.z-10.h-full.w-72.shrink-0.border-s.bg-surface:has(
+      > .flex.h-full.min-h-0.w-full.flex-col
+    ):not([role="dialog"] *,[data-floating] *) {
     background-color: rgb(35 27 62 / 68%) !important;
     backdrop-filter: blur(16px) !important;
     &[class~="after:from-surface"]::after {
@@ -266,7 +302,7 @@ body:has(#root[data-starry-surface="library"][data-starry-tone="dark"]) {
   &:has(#root [aria-haspopup="menu"][aria-expanded="true"][class*="data-profile-label-with-subtitle"]) {
     & [role="menu"][data-radix-menu-content][aria-labelledby]:is(
         [style*="--padding-row-cell-x"], .w-57, [class*="--dropdown-overlay-width"],
-        [class*="--app-menu-min-width"]
+        [class~="w-[var(--dropdown-overlay-panel-width)]"], [class*="--app-menu-min-width"]
       ) {
       background: rgb(35 27 62 / 70%) !important;
       backdrop-filter: blur(16px) !important;
@@ -364,6 +400,98 @@ body:has(#root[data-starry-surface="library"]:is([data-starry-tone="dark"],[data
     opacity: .12;
   }
 }
+/* Sticky summary labels have an extra strip above the header. The bleed
+   variant extends its pseudo element under the label instead. */
+body:has(#root[data-starry-surface="library"][data-starry-tone="dark"]) {
+  & :is([data-summary-panel-variant="summary"],[data-summary-panel-variant="flush"])
+      header.sticky.top-2.z-10.h-7.w-full:is([class*="--app-shell-panel-background"],.bg-surface-elevated-secondary) {
+    background: rgb(35 27 62 / 45%) !important;
+    backdrop-filter: blur(12px) !important;
+    &::before { background: inherit !important; }
+    &[class~="before:bottom-0"]::before { background: transparent !important; }
+    &[class~="after:to-transparent"]::after {
+      background: linear-gradient(to bottom, rgb(35 27 62 / 45%), transparent) !important;
+    }
+  }
+
+  /* Thread hover previews live in a portal. Leave tooltips and ordinary
+     dialogs alone, including popovers that use the same generated class. */
+  & [data-radix-popper-content-wrapper] [role="dialog"][aria-label][class*="Popover-"].break-words:has(
+      > [role="presentation"] > .flex.flex-col.gap-2.text-start .w-75.max-w-full
+    ) {
+    background: rgb(35 27 62 / 70%) !important;
+    backdrop-filter: blur(18px) !important;
+    box-shadow: inset 0 0 0 1px var(--starry-rim), 0 8px 26px rgb(9 6 26 / 24%) !important;
+  }
+}
+
+/* Clear both opaque gradient layers of conversation code blocks. Keep
+   source text, syntax colors, controls, editors and inline code intact. */
+#root[data-starry-surface="library"][data-starry-tone="dark"] main[data-app-shell-main-surface="default"]
+    [data-code-block][data-markdown-copy="code-block"]:is([class^="CodeSurface-"],[class*=" CodeSurface-"]):has(> [data-code-block-source]):not([role="dialog"] *,[data-floating] *,[data-conversation-print] *,[data-diffs] *,[contenteditable="true"] *) {
+  background: rgb(29 23 53 / 75%) !important;
+  backdrop-filter: blur(14px) !important;
+  & > [data-markdown-copy="exclude"].sticky:has([data-code-block-controls]) {
+    background: rgb(42 33 71 / 52%) !important;
+    backdrop-filter: blur(12px) !important;
+    &::before { background: inherit !important; }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   #root[data-starry-surface="library"] > [data-starry-art="v1"] { transition: none }
+}
+
+/* Local text and code tabs only. The panel fill sits outside the active
+   tab, and may be repeated on the full-width frame. Keep other viewers,
+   inactive tabs and the ordinary review tree on their native surfaces. */
+#root[data-starry-surface="library"][data-starry-tone="dark"]
+  aside[data-app-shell-focus-area="right-panel"]:not([inert],[aria-hidden="true"],
+    [data-app-shell-active-page="false"] *,[role="dialog"] *,[data-floating] *) {
+  & [class~="bg-[var(--app-shell-panel-background,var(--color-surface))]"]:has(
+      [role="tabpanel"][data-app-shell-tab-panel-controller]:not([inert],[aria-hidden="true"],.hidden)
+      [data-pierre-editor-surface]) {
+    background-color: transparent !important;
+  }
+  & [role="tabpanel"][data-app-shell-tab-panel-controller]:not([inert],[aria-hidden="true"],.hidden):has(
+      [data-pierre-editor-surface]) {
+    --starry-file-control: rgb(48 39 83 / 45%);
+    & header[class~="@container/file-header"] {
+      --color-background-viewer-control: var(--starry-file-control);
+      background-color: rgb(35 27 62 / 55%) !important;
+      backdrop-filter: blur(16px) !important;
+      & :is([class^="controlSurface-"],[class*=" controlSurface-"],[class*="compactToolbar-"]) {
+        backdrop-filter: blur(12px) !important;
+      }
+    }
+    /* One backing for the entire scrolling sheet, never one filter per
+       line. Pierre reads --color-surface inside its own shadow tree. */
+    & [data-pierre-editor-surface] {
+      background-color: rgb(23 19 43 / 75%) !important;
+      backdrop-filter: blur(20px) !important;
+      & diffs-container {
+        --color-surface: transparent !important;
+        background-color: transparent !important;
+      }
+    }
+    & [data-workspace-file-tree] {
+      background-color: rgb(35 27 62 / 60%) !important;
+      backdrop-filter: blur(16px) !important;
+      /* Inherit through the tree's shadow root. Keep sticky folder labels
+         readable when other rows scroll underneath them. */
+      & file-tree-container {
+        --trees-bg-override: transparent !important;
+        --color-surface: rgb(35 27 62 / 92%) !important;
+        --color-surface-elevated-secondary: rgb(35 27 62 / 92%) !important;
+        background-color: transparent !important;
+      }
+      & [role="search"] .no-drag.rounded-full.border:has(input),
+      & .shrink-0.border-b button[data-tab-preview-pin-exempt].w-full {
+        background-color: var(--starry-file-control) !important;
+        backdrop-filter: blur(12px) !important;
+        &:is(:hover,:focus-within,[aria-expanded="true"]) {
+          background-color: rgb(72 57 119 / 64%) !important;
+        }
+      }
+    }
+  }
 }

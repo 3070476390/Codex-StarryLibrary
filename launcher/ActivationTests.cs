@@ -34,6 +34,24 @@ internal static class ActivationTests
     // Recheck a real run without activating the app or changing its window.
     // This diagnostic can replay the PID's own event. A live splash still
     // ignores events from processes older than its launch request.
+    static int InspectWindow(int pid)
+    {
+        IntPtr target=DesktopApp.Window(pid);
+        Require(target!=IntPtr.Zero && DesktopApp.Window()==target,"No matching active window");
+        using(var client=System.Diagnostics.Process.GetProcessById(pid))
+            Require(client.MainWindowHandle==target,"Wrong process for window check");
+        // A warm client deliberately ignores old startup spans. Exercise the
+        // same non-interactive UI Automation fallback as the real splash.
+        var ready=new WorkspaceReady(Console.WriteLine);
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        while(clock.Elapsed.TotalSeconds<6 && ready.Policy.Began<0) {
+            ready.Update(clock.Elapsed.TotalSeconds,target,true);
+            System.Threading.Thread.Sleep(20);
+        }
+        Require(ready.Policy.Reason==PageEvidence.Editor || ready.Policy.Reason==PageEvidence.Controls,
+                "Interactive window not confirmed");
+        return 0;
+    }
     static int InspectStartup(int pid)
     {
         using(var client=System.Diagnostics.Process.GetProcessById(pid)) {
@@ -139,8 +157,16 @@ internal static class ActivationTests
         p.Reset();
         p.Observe(.2,PageEvidence.Editor);p.Observe(1.6,PageEvidence.Editor);p.Advance(1.6,true,true);
         Require(p.Began<0,"Old sample reused after a pause");
-        p.Reset();p.Advance(6.945,true,true,true);
-        Require(p.Began<0,"Mounted route alone released a loading page");
+        p.Reset();p.Advance(5,true,false,true);
+        Require(!p.PrimeArtwork && p.Began<0,"Unstable window primed wallpaper");
+        p.Advance(5.2,true,true);
+        Require(!p.PrimeArtwork && p.Began<0,"Missing route primed wallpaper");
+        p.Advance(6,true,true,true);
+        Require(p.PrimeArtwork && p.Progress(6)<0,"Route did not prime while hidden");
+        p.Advance(6.1,false,false);
+        Require(!p.PrimeArtwork,"Lost window kept its route");
+        p.Advance(6.945,true,true,true);
+        Require(p.PrimeArtwork && p.Began<0,"Mounted route alone released a loading page");
         p.Observe(7,PageEvidence.Controls);p.Advance(7,true,true,true);
         Require(p.Began<0,"Single toolbar observation qualified");
         p.Observe(7.11,PageEvidence.Controls);p.Advance(7.11,true,true,true);
@@ -164,6 +190,30 @@ internal static class ActivationTests
         Require(data[14]==4,"Preview lost ready caption");
         Console.WriteLine("Handoff timing, recovery, alternate surfaces, timeout and animation states passed.");
     }
+    static void CheckWallpaperRelease()
+    {
+        var p=new HandoffPolicy();
+        Require(p.Release(2,false)<0,"Plate alone exposed unready page");
+        p.Observe(4,PageEvidence.Startup);p.Advance(4,true,true);
+        Require(p.Release(4,false)==4 && p.Progress(4)==1,"Ready or disabled plate delayed ripple");
+        Require(p.Release(4.2,true)==4,"Late signal restarted ripple");
+        p.Reset();p.Observe(5,PageEvidence.Startup);p.Advance(5,true,true);
+        Require(p.Release(5,true)<0 && p.WaitingForPlate && p.Progress(5.45)<0,"Exposed blank surface");
+        Require(p.Release(5.45,false)==5.45 && p.Progress(5.45)==1,"Wait consumed first wave frame");
+        Require(p.Release(6,true)==5.45 && Math.Abs(p.Progress(6)-(1+.55/HandoffPolicy.Flight))<1e-7,"Wave drifted after handoff");
+        p.Reset();p.Observe(6,PageEvidence.Startup);p.Advance(6,true,true);
+        Require(p.Release(6,true)<0 && p.Release(7.49,true)<0,"Released missing plate early");
+        Require(p.Release(7.5,true)==7.5 && p.Progress(7.5)==1,"Missing host stalled launch");
+        Require(p.Release(7.6,false)==7.5,"Late reply reset timeout wave");
+        p.Reset();p.Observe(24.8,PageEvidence.Startup);p.Advance(24.8,true,true);
+        Require(p.Release(24.8,true)<0 && p.Release(25,true)==25,"Plate bypassed overall deadline");
+        p.Reset();p.Advance(25,true,true);
+        Require(p.Release(25,true)==25 && p.Progress(25)<0,"Timeout should fade without waiting for a plate");
+        p.Reset();p.Observe(3,PageEvidence.Startup);p.Advance(3,true,true);p.Release(3,true);
+        p.Advance(3.2,false,false);
+        Require(!p.WaitingForPlate && p.Release(3.2,false)<0 && p.Progress(3.2)<0,"Stale plate survived a lost window");
+        Console.WriteLine("4K plate: fast, skipped, delayed, late, disconnected and timeout handoffs passed.");
+    }
     static void CheckSignals()
     {
         Require(WorkspaceReady.IsComposerClass("ProseMirror") &&
@@ -179,6 +229,14 @@ internal static class ActivationTests
         string span=prefix+"client.performance.span name=app_start initialSurface=thread ";
         string incomplete=span+"outcome=success marksMs={\"shell_visible\":5750}"+flags;
         string ready=span+"outcome=success marksMs={\"shell_visible\":5750,\"thread_visible\":7001}"+flags;
+        string restored=prefix+"client.performance.span initialSurface=thread marksMs={\"content_ready\":8549.1} "+
+            "name=desktop_startup_readiness_v1 outcome=success"+flags;
+        Require(StartupSignal.Classify(restored,start)==StartupStage.Ready,"Missed restored thread");
+        foreach(string failed in new[]{restored.Replace("=success","=aborted"),
+                restored.Replace("=thread","=home"),restored.Replace("content_ready","metadata_ready"),
+                restored.Replace("8549.1","null"),restored.Replace("primary","avatarOverlay"),
+                restored.Replace("Visible=true","Visible=false"),restored.Replace("_v1","_v2")})
+            Require(StartupSignal.Classify(failed,start)==StartupStage.Unknown,"Invalid startup readiness");
         Require(StartupSignal.Classify(routes,start)==StartupStage.Mounted,"Missed route hint");
         Require(StartupSignal.Classify(ready,start)==StartupStage.Ready,"Missed startup signal");
         foreach(string invalid in new[]{incomplete,ready.Replace("outcome=success","outcome=aborted reason=superseded"),
@@ -189,11 +247,21 @@ internal static class ActivationTests
         Require(StartupSignal.Classify(ready,start.AddMinutes(1))==StartupStage.Unknown,"Reused a stale event");
         Console.WriteLine("Composer classes, startup success, aborted span, route hint and stale evidence passed.");
     }
+    static double Edge(Ripple wave,double u,double v)
+    {
+        double x=u*wave.Radius,y=v*wave.Vertical;
+        return u*wave.X+v*wave.Y+Math.Sqrt(x*x+y*y);
+    }
     static void CheckWaves()
     {
         var a=new float[144];
-        foreach(var size in new[]{new[]{3840,2160},new[]{2853,1876},new[]{3200,1080},
-                                  new[]{900,1500},new[]{400,1650},new[]{250,160}}) {
+        // Reference projections of the winter cover, from the wallpaper layout.
+        foreach(var size in new[]{new[]{3840,2160,3387,1438},new[]{2853,1876,2521,1249},
+                                  new[]{3200,1080,2811,719},new[]{900,1500,669,999},
+                                  new[]{400,1650,243,1098},new[]{1280,720,1129,479},
+                                  new[]{2654,1707,2345,1136},new[]{5120,1440,4505,959},
+                                  new[]{7680,4320,6775,2876},new[]{2160,3840,1568,2556},
+                                  new[]{250,160,221,107}}) {
             int w=size[0],h=size[1];
             SceneFrame.Layout(a,w,h);
             Require(!Ripple.At(a,w,h,null).Open && !Ripple.At(a,w,h,.999).Open,"Early opening");
@@ -201,11 +269,21 @@ internal static class ActivationTests
             var prior=Ripple.At(a,w,h,1);
             Require(Math.Abs(a[0]+a[2]*a[84]-prior.X)<1 && Math.Abs(a[1]+a[2]*a[85]-prior.Y)<1,
                     "Glint missed the opening");
-            Require(prior.X>0 && prior.X<w && prior.Y>0 && prior.Y<h,"Emblem offscreen");
+            Require(prior.X>0 && prior.X<w && prior.Y>0 && prior.Y<h,"Book gem offscreen");
+            Require(Math.Abs(a[0]+a[2]*543-prior.X)<1 && Math.Abs(a[1]+a[2]*330-prior.Y)<1,
+                    "Wrong splash gem");
+            if(w==3840) Require(prior.X==2172 && prior.Y==1320,"Native 4K gem");
             for(int i=1;i<=120;i++) {
                 var next=Ripple.At(a,w,h,1+(i/120.0)*HandoffPolicy.WaveDuration/HandoffPolicy.Flight);
-                Require(next.X==prior.X && next.Y==prior.Y && next.Radius>=prior.Radius &&
-                        next.Vertical>=prior.Vertical,"Reversed wave");
+                Require(Math.Abs(next.X-size[2])<=Math.Abs(prior.X-size[2]) &&
+                        Math.Abs(next.Y-size[3])<=Math.Abs(prior.Y-size[3]) &&
+                        next.Radius>=prior.Radius && next.Vertical>=prior.Vertical,"Reversed wave");
+                if(i>=82) Require(next.X==size[2] && next.Y==size[3],"Missed winter gem");
+                // Compare support at 32 angles, allowing for whole-pixel clipping.
+                for(int j=0;j<32;j++) {
+                    double u=Math.Cos(j*Math.PI/16),v=Math.Sin(j*Math.PI/16);
+                    Require(Edge(next,u,v)+2.01>=Edge(prior,u,v),"Wave covered exposed content");
+                }
                 prior=next;
             }
             double dx=Math.Max(prior.X,w-prior.X),dy=Math.Max(prior.Y,h-prior.Y);
@@ -218,7 +296,7 @@ internal static class ActivationTests
         Require(!Ripple.At(a,250,160,p.Progress(7.2)).Open,"Stale window still visible");
         p.Advance(25.1,true,true);
         Require(!Ripple.At(a,250,160,p.Progress(25.3)).Open,"Timeout received a success wave");
-        Console.WriteLine("Six wave layouts passed, including glint, full coverage, interruption and timeout.");
+        Console.WriteLine("Eleven book-to-book layouts passed: glint, moving center, edges, coverage, interruption, timeout.");
     }
     static void DemoFrames()
     {
@@ -238,11 +316,14 @@ internal static class ActivationTests
     [STAThread] static int Main(string[] args)
     {
         try {
+            if(args.Length==2 && args[0]=="--inspect-window")return InspectWindow(int.Parse(args[1]));
             if(args.Length==2 && args[0]=="--inspect-startup")return InspectStartup(int.Parse(args[1]));
             CheckClientIdentity();
+            StartMenuTests.Check();
             CheckPolicy();
             CheckSignals();
             CheckHandoff();
+            CheckWallpaperRelease();
             CheckWaves();
             if(args.Length==0) return 0;
             if(args[0]=="--ripple-frames") {DemoFrames();return 0;}

@@ -11,7 +11,7 @@ internal sealed class LibraryArt : FrameworkElement
     // These are layout units only. All painting, typography and effects go to
     // the physical WPF surface directly, with no intermediate preview bitmap.
     const double W=960,H=540;
-    static readonly Point Jewel=new Point(543,330);
+    static readonly Point Jewel=new Point(SceneFrame.JewelX,SceneFrame.JewelY);
     static readonly Point Page=new Point(468,283);
     static readonly Color Night=Color.FromRgb(10,6,30);
     static readonly Color Clear=Color.FromArgb(0,10,6,30);
@@ -176,7 +176,8 @@ internal sealed class LibraryArt : FrameworkElement
         if(q>=0 && q<1) {
             double u=q*q*(3-2*q);
             for(int i=13;i>=0;i--) {
-                Point p=Trail(Math.Max(0,u-i*.013));
+                double step=Math.Max(0,u-i*.013);
+                Point p=Trail(Flight.HasValue?1-step:step);
                 Star(d,p.X,p.Y,i==0?6:1.45,(1-i/14.0)*(Flight.HasValue?1:Math.Min(1,(1-q)*7)));
             }
         }

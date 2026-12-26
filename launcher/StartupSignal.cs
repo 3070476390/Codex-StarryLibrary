@@ -38,8 +38,8 @@ internal sealed class StartupSignal
 
     FileStream Locate()
     {
-        // The embedded launcher starts the installed executable directly, so
-        // its logs can live outside the Store package's redirected local data.
+        // Both the packaged launcher and legacy sessions can produce logs
+        // outside the Store package's redirected local data.
         string data=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if(string.IsNullOrEmpty(data)) return null;
         string[] roots={Path.Combine(data,@"Codex\Logs"),
@@ -97,6 +97,12 @@ internal sealed class StartupSignal
         // The home page can supersede app_start. Route mounting may shorten
         // confirmation of visible controls but cannot itself open the splash.
         if(routes) return StartupStage.Mounted;
+        // 26.1215 emits an independent readiness span for a restored thread.
+        // A cancelled home load or ordinary navigation is not a ready signal.
+        if(span.Contains(" name=desktop_startup_readiness_v1 ") &&
+           span.Contains(" initialSurface=thread ") && span.Contains(" outcome=success ") &&
+           Regex.IsMatch(span,@" marksMs=\{[^{}]*""content_ready"":\d+(?:\.\d+)?(?=[,}])"))
+            return StartupStage.Ready;
         if(span.Contains(" name=app_start ") && span.Contains(" outcome=success ") &&
            Regex.IsMatch(span,"\"shell_visible\":\\d+") &&
            (!span.Contains(" initialSurface=thread ") || Regex.IsMatch(span,"\"thread_visible\":\\d+")))

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; img-src 'self' file: blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; worker-src blob:; script-src 'self' file: 'unsafe-inline'; img-src 'self' file: blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>星夜藏书阁 · 内嵌壁纸预览</title>
 <style>
 :root {
@@ -164,7 +164,7 @@ footer i{height:6px;width:6px;transform:rotate(45deg);background:var(--accent)}
       <div class="row entry"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg>插件</div>
       <div class="section-label">项目</div>
       <div class="row entry"><svg viewBox="0 0 24 24"><path d="M3 7q0-2 2-2h5l2 3h7q2 0 2 2v8q0 2-2 2H5q-2 0-2-2Z"/></svg>星夜藏书阁</div>
-      <div class="thread current">徽记水波转场</div><div class="thread">重绘龙裔线稿</div><div class="thread">优化窗口衔接</div>
+      <div class="thread current">书封宝石水波</div><div class="thread">重绘龙裔线稿</div><div class="thread">优化窗口衔接</div>
       <div class="row entry" style="margin-top:auto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>设置</div>
      </div>
     </div>
@@ -172,16 +172,16 @@ footer i{height:6px;width:6px;transform:rotate(45deg);background:var(--accent)}
    <main data-app-shell-main-surface="default">
     <div data-app-shell-fade="true" aria-hidden="true"></div>
     <div class="ends titlebar" data-app-shell-main-titlebar="true">
-     <div class="title"><strong>徽记水波转场</strong><span class="muted path">/　星夜藏书阁</span></div>
+     <div class="title"><strong>书封宝石水波</strong><span class="muted path">/　星夜藏书阁</span></div>
      <div class="row tools"><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></svg><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>···</div>
     </div>
     <div data-app-shell-main-pane="true">
      <section class="chat" aria-label="示例对话">
-      <div class="bubble">让水波从徽记中心展开，露出工作区。</div>
-      <div><h2>从徽记开始的三道水波</h2><p>第一道波纹照亮徽记，后两道依次扩散。调整窗口大小时，水波中心也会跟着徽记移动。</p></div>
+      <div class="bubble">让水波从书封宝石展开，移向雪景里同一本书的宝石。</div>
+      <div><h2>从藏书阁到雪落长街</h2><p>书封上的紫晶亮起，三道银紫色波纹向外展开。波心沿着两颗宝石的连线移动，约 1.12 秒后露出整个工作区。</p></div>
       <div class="file">
        <div class="ends"><div class="row"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H5V3Zm7 0v6h6M9 13h6m-6 4h5"/></svg><code>ripple.ts</code></div><code><span class="added">+2</span>　<span class="removed">−1</span></code></div>
-       <pre><span><b>const</b> tint = <i id="tint">'#C7A5FF'</i></span><span class="removed">− const origin = windowCenter</span><span class="added">+ const origin = emblem.center</span><span class="added">+ const rings = 3</span><span><em>reveal</em>({ origin, rings, tint })</span></pre>
+       <pre><span><b>const</b> tint = <i id="tint">'#C7A5FF'</i></span><span class="removed">− const origin = emblem.center</span><span class="added">+ const origin = mix(book, snow, t)</span><span class="added">+ const rings = 3</span><span><em>reveal</em>({ origin, rings, tint })</span></pre>
       </div>
       <div class="updates"><svg class="added" viewBox="0 0 24 24"><path d="m5 12 5 5L19 7"/></svg>已完成<span class="muted">·　1 个文件已更改</span></div>
       <div data-thread-scroll-footer="true">
@@ -208,6 +208,7 @@ footer i{height:6px;width:6px;transform:rotate(45deg);background:var(--accent)}
   const themes = document.querySelectorAll('[data-theme]');
   const modes = document.querySelectorAll('[data-mode]');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let explicitMotion = false;
   let mode = reduce.matches ? 'still' : 'glow', theme = 'dark', busy = false, pending = false;
   async function render() {
     document.documentElement.classList.toggle('light', theme === 'light');
@@ -226,11 +227,11 @@ footer i{height:6px;width:6px;transform:rotate(45deg);background:var(--accent)}
         pending = false;
         try {
           const result = await window.starryPreview({
-            enabled: mode !== 'off', motion: mode === 'glow', level: Number(slider.value)
+            enabled: mode !== 'off', motion: mode === 'glow', explicitMotion, level: Number(slider.value)
           });
           if (result && result.ok === false) throw new Error('Preview unavailable');
           info.textContent = reduce.matches && mode === 'glow'
-            ? '系统已启用减少动态效果，当前显示静态插画。' : note;
+            ? (explicitMotion ? '已单独启用动态壁纸，系统设置保持不变。' : '系统已启用减少动态效果，当前显示静态插画。') : note;
         } catch {
           info.textContent = '壁纸加载失败，请确认预览页旁的 embedded 文件夹中有 preview-runtime.js，再刷新页面。';
         }
@@ -238,7 +239,7 @@ footer i{height:6px;width:6px;transform:rotate(45deg);background:var(--accent)}
     } finally { busy = false; }
   }
   for (const button of themes) button.onclick = () => { theme = button.dataset.theme; render(); };
-  for (const button of modes) button.onclick = () => { mode = button.dataset.mode; render(); };
+  for (const button of modes) button.onclick = () => { mode = button.dataset.mode; explicitMotion = mode === 'glow'; render(); };
   slider.oninput = render;
   reduce.addEventListener('change', render);
   const input = document.querySelector('textarea'), clear = document.querySelector('#clear');

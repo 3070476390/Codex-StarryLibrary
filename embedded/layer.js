@@ -146,6 +146,9 @@
     if (gone) return false;
     options.level=Math.min(60,Math.max(5,Number(next.level)||35));
     options.motion=next.motion!==false;
+    // A running pre-update app host sends only motion and level on reload.
+    const legacyApp=next.explicitMotion===undefined && location.protocol==='app:';
+    options.explicitMotion=next.motion===true && (next.explicitMotion===true || legacyApp);
     const result=mount();
     theme();
     return result;
@@ -181,5 +184,25 @@
       sheet.isConnected && img.complete && !!img.naturalWidth &&
       img.dataset.winterPortrait==='smile-4k' &&
       stage.contains(img) && effect.ready();
-  return {start, update, dispose, status};
+  const playing=()=>!gone && effect?.playing?.()===true;
+  const paused=reason=>reason==='accessibility'?opaque.matches:effect?.paused?.(reason)===true;
+  // A retained/transitioning page can report stale pseudo styles at mount.
+  // Inspect only visible decorations after painting. Never tear down a
+  // healthy canvas over an unavailable or transitioning decorative layer.
+  function backingClear() {
+    if (!root || gone || opaque.matches) return null;
+    let seen=false;
+    for (const node of root.querySelectorAll(
+      '[data-app-shell-workspace-row="true"] [data-app-shell-surface-backing="true"][aria-hidden="true"]')) {
+      if (node.closest('[hidden],[data-app-shell-active-page="false"],[role="dialog"],[data-floating],[data-app-shell-floating-left-panel]') ||
+          !node.getClientRects().length) continue;
+      seen=true;
+      const base=getComputedStyle(node),fill=getComputedStyle(node,'::before');
+      const clear=s=>s.backgroundColor==='rgba(0, 0, 0, 0)' && s.backgroundImage==='none';
+      if (!clear(base) || (fill.content!=='none' && fill.content!=='normal' && fill.display!=='none' && !clear(fill))) return false;
+    }
+    return seen ? true : null;
+  }
+  return {start, update, dispose, status, playing, paused, backingClear,
+    settled:()=>effect?.settled?.()};
 })

@@ -16,16 +16,23 @@ try {
         if ($process.ExitCode -ne 0) { throw "$arguments failed with exit code $($process.ExitCode)" }
     }
     & .\launcher\VerifyArtwork.ps1
+    & node 'embedded/verify-package.mjs'
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged app launch test failed' }
+    & node 'embedded/verify-start-menu.mjs'
+    if ($LASTEXITCODE -ne 0) { throw 'Start menu watcher test failed' }
     if (!$SkipBrowser) {
         $tests = @(
             'winter-road/preview-motion/verify-wing.mjs',
             'winter-road/preview-motion/proof.mjs',
             'embedded/verify-host.mjs',
+            'embedded/verify-hover-motion.mjs',
+            'embedded/verify-idle.mjs',
             'embedded/verify-preview.mjs',
             'embedded/verify-routes.mjs',
             'embedded/verify-dot-fade.mjs',
             'embedded/verify-settings-glass.mjs',
             'embedded/verify-workspace-glass.mjs',
+            'embedded/verify-file-glass.mjs',
             'source/theme/verify.mjs'
         )
         foreach ($test in $tests) {

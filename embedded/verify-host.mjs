@@ -121,11 +121,42 @@ try {
       requestAnimationFrame(watch);
     })()`);
   }
+  // Exercise a cold start with the current client's page wrapper. Its fill
+  // is invisible to tests that only inspect the backing element itself.
+  await evaluate(`(()=>{
+    const row=document.querySelector('[data-app-shell-workspace-row]');
+    const wrap=document.createElement('div');
+    wrap.className='contents';
+    wrap.style.display='contents';
+    wrap.dataset.appShellPageSurface='true';
+    const backing=row.querySelector('[data-app-shell-surface-backing]');
+    row.append(wrap);
+    wrap.append(backing,row.querySelector('main'));
+    const css=document.createElement('style');
+    css.textContent='[data-app-shell-surface-backing]::before{content:"";position:absolute;inset:0;background:#18191b}';
+    document.head.append(css);
+  })()`);
+  const backingFill="getComputedStyle(document.querySelector('[data-app-shell-surface-backing]'),'::before').backgroundColor";
+  assert.equal(await evaluate(backingFill),'rgb(24, 25, 27)');
   const before=performance.now(),events=[];
   const progress=step=>events.push({step,ms:Math.round(performance.now()-before)});
   const view=await openSurface(pipe,id,fixture);
   assert.ok(await view.available());
   assert.ok(await view.apply({enabled:true,motion:true,level:35},prepared,progress));
+  assert.equal(await evaluate(backingFill),'rgba(0, 0, 0, 0)','Page backing must be transparent on first mount');
+  if(view.backingState){
+    assert.equal(await view.backingState(),'clear');
+    await evaluate(`(()=>{
+      const style=document.createElement('style');
+      style.id='test-opaque-layer';
+      style.textContent='#root#root#root [data-app-shell-surface-backing]::before{content:""!important;background:#18191b!important}';
+      document.head.append(style);
+    })()`);
+    assert.equal(await view.backingState(),'covered');
+    assert.ok(await view.healthy(),'A transitional fill must not destroy the wallpaper');
+    await evaluate("document.getElementById('test-opaque-layer').remove()");
+    assert.equal(await view.backingState(),'clear');
+  }
   {
     const total=Math.round(performance.now()-before);
     assert.deepEqual(events.map(e=>e.step),['frame']);
@@ -161,7 +192,9 @@ try {
       painted++;
       hi=Math.max(hi,pixels[i+1]);lo=Math.min(lo,pixels[i+1]);
     }
-    if(painted<512 || hi-lo<32 || !layer.getContext('webgl2'))return null;
+    if(painted<512 || hi-lo<32)return null;
+    // Transferred canvases expose their rendered pixels but no DOM context.
+    if(layer.dataset.renderer!=='worker' && !layer.getContext('webgl2'))return null;
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels))).join('.');
   }
   const wind='('+windSample.toString()+')()';
@@ -189,6 +222,21 @@ try {
     assert.equal(await evaluate("document.querySelectorAll('canvas[data-night-reading]').length"),0);
   };
   await checkMovie();
+  if(view.independent){
+    assert.equal(await view.independent(),true,'Isolated wallpaper did not start the dedicated worker');
+    console.log('Dedicated winter worker confirmed in the isolated host.');
+  }
+  // Reproduce a blur during startup followed by a missed window focus event.
+  // The browser is still in front, so document.hasFocus() already reports true.
+  await evaluate("window.dispatchEvent(new Event('blur'))");
+  const activeSnow='document.querySelector("canvas[data-winter-road]")?.dataset.playing';
+  assert.equal(await evaluate(activeSnow),'false');
+  assert.ok(await evaluate('document.hasFocus() && !document.hidden'));
+  await wait(120);
+  assert.ok(await view.healthy());
+  assert.equal(await evaluate(activeSnow),'true','Lost focus event left the first frame frozen');
+  await checkMovie();
+  console.log('Missing focus event recovered without remounting the wallpaper.');
   assert.equal(await evaluate(count),1);
   assert.ok(await evaluate(fullRoot));
   assert.deepEqual(await evaluate(backgrounds),Array(4).fill('rgba(0, 0, 0, 0)'));
@@ -232,6 +280,55 @@ try {
   assert.deepEqual(await evaluate(backgrounds),original);
   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('main')).backgroundColor"),'rgba(0, 0, 0, 0)');
   {
+    // A cold shell can hold the decoded plate at zero opacity across many
+    // paints. Release it in place and require a single upload and visible ack.
+    await evaluate(`(()=>{
+      const css=document.createElement('style');
+      css.textContent='#root > [data-starry-art]{opacity:0!important;transition:none!important}';
+      document.head.append(css);
+      const observer=new MutationObserver(records=>{
+        if(window.heldPlate){
+          const p=window.heldPlate;
+          if(records.some(r=>[...r.removedNodes].some(n=>n===p.stage || n===p.image)))p.detached=true;
+          return;
+        }
+        const stage=document.querySelector('#root > [data-starry-art]');
+        const image=stage?.querySelector('img[data-winter-portrait]');
+        if(!image?.complete || image.naturalWidth!==3840 || image.naturalHeight!==2160)return;
+        const p=window.heldPlate={stage,image,src:image.src,observer,css,
+          hidden:+getComputedStyle(stage).opacity===0};
+        setTimeout(()=>{
+          css.sheet.cssRules[0].style.removeProperty('opacity');
+          p.released=true;
+        },450);
+      });
+      observer.observe(document.querySelector('#root'),{childList:true,subtree:true});
+    })()`);
+    let uploads=0;
+    const probe=await openSurface({
+      get closed(){return pipe.closed;},
+      send(method,params,session){
+        if(method==='Runtime.callFunctionOn' && typeof params.arguments?.[1]?.value==='string')uploads++;
+        return pipe.send(method,params,session);
+      }
+    },id,fixture);
+    const acks=[];
+    assert.ok(await probe.apply({enabled:true,motion:true,level:50},prepared,step=>{
+      if(step==='frame' || step==='throttled')acks.push(evaluate(`!!(window.heldPlate?.released &&
+        heldPlate.hidden && +getComputedStyle(heldPlate.stage).opacity>0)`));
+    }));
+    assert.deepEqual(await Promise.all(acks),[true],'Expected one acknowledgement after the plate became visible');
+    assert.equal(uploads,prepared.length,'A hidden plate must not trigger another 4K transfer');
+    assert.ok(await evaluate(`(()=>{
+      const p=window.heldPlate;
+      p.observer.disconnect();p.css.remove();delete window.heldPlate;
+      return !p.detached && p.stage===document.querySelector('[data-starry-art]') &&
+        p.image===p.stage.querySelector('img[data-winter-portrait]') && p.image.src===p.src;
+    })()`),'A hidden plate must reuse the same stage and decoded image');
+    await checkMovie();
+    await probe.apply({enabled:false});
+    await probe.leave();
+    console.log('Delayed visibility (450 ms), one 4K transfer, visible frame handoff and motion passed.');
     // Simulate a failed WebGL context only in this offline isolated world.
     const {frameTree:{frame}}=await pipe.send('Page.getFrameTree',{},sessionId);
     const {executionContextId:contextId}=await pipe.send('Page.createIsolatedWorld',
@@ -240,7 +337,19 @@ try {
       const r=await pipe.send('Runtime.evaluate',{contextId,expression,returnByValue:true},sessionId);
       assert.ok(!r.exceptionDetails,r.exceptionDetails?.exception?.description);
     };
-    await isolated(`globalThis.originalContext=HTMLCanvasElement.prototype.getContext;
+    // Fail after canvas transfer. Only fresh DOM canvases may handle fallback.
+    await isolated(`globalThis.originalWorker=window.Worker;
+      window.Worker=class {
+        postMessage(){setTimeout(()=>this.onmessage?.({data:{type:'error'}}),35);}
+        terminate(){}
+      };true`);
+    assert.ok(await view.apply({enabled:true,motion:true,level:50}));
+    await checkMovie();
+    assert.equal(await view.independent(),false);
+    await view.apply({enabled:false});
+    console.log('Asynchronous worker failure recovered on new main-thread canvases.');
+    await isolated(`window.Worker=undefined;
+      globalThis.originalContext=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...rest){
         return type==='webgl2'?null:originalContext.call(this,type,...rest)
       };true`);
@@ -257,6 +366,51 @@ try {
     }
     assert.ok(await view.apply({enabled:true,motion:true,level:50}));
     await checkMovie();
+    // Suppress the next RAF in the local fixture. Exercise the independent
+    // timer, the normal clock handoff and a genuinely unfocused window.
+    await isolated(`globalThis.originalRAF=window.requestAnimationFrame;
+      document.hasFocus=()=>false;
+      window.dispatchEvent(new Event('blur'));
+      window.requestAnimationFrame=cb=>{globalThis.savedFrame=cb;return 1;};true`);
+    try {
+      assert.ok(await view.healthy());
+      assert.equal(await view.playing(),false);
+      assert.equal(await evaluate(activeSnow),'false','A real blur must pause the clock');
+      assert.equal(await view.pauseReason(),'blur');
+      await isolated(`delete document.hasFocus;window.dispatchEvent(new Event('focus'));true`);
+      await wait(1150);
+      assert.equal(await view.playing(),true,'Visible stage stayed frozen when RAF was unavailable');
+      await checkMovie();
+      await isolated(`window.requestAnimationFrame=originalRAF;originalRAF(savedFrame);true`);
+      await wait(180);
+      assert.equal(await view.playing(),true);
+      await checkMovie();
+    }finally{
+      await isolated(`window.requestAnimationFrame=originalRAF;
+        delete document.hasFocus;
+        window.Worker=originalWorker;delete globalThis.originalWorker;
+        delete globalThis.originalRAF;delete globalThis.savedFrame;true`);
+    }
+    await pipe.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},sessionId);
+    for(let i=0;i<24 && await evaluate(films);i++)await wait(75);
+    assert.equal(await evaluate(films),0,'Respect the system reduced-motion setting');
+    assert.equal(await view.pauseReason(),'reduced-motion');
+    assert.equal(await view.playing(),false);
+    assert.ok(await view.healthy());
+    // A saved animation selection applies only to this wallpaper.
+    assert.ok(await view.apply({enabled:true,motion:true,explicitMotion:true,level:50}));
+    await checkMovie();
+    assert.equal(await view.playing(),true);
+    assert.equal(await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"),true);
+    assert.notEqual(await view.pauseReason(),'reduced-motion');
+    assert.ok(await view.apply({enabled:true,motion:false,level:50}));
+    assert.equal(await evaluate(films),0,'Still must stop the animation');
+    assert.ok(await view.apply({enabled:true,motion:true,explicitMotion:false,level:50}));
+    assert.equal(await evaluate(films),0,'Automatic mode follows reduced motion again');
+    assert.equal(await view.pauseReason(),'reduced-motion');
+    await pipe.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]},sessionId);
+    await checkMovie();
+    console.log('Animation timer, foreground recovery, and reduced-motion preference passed.');
     await view.apply({enabled:false});
     console.log('Failed WebGL initialization kept the original 4K image. Motion recovery passed.');
     // The current host must also recognize Dot/settings on cold start, with

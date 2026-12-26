@@ -96,16 +96,26 @@
       const wind = TAU * clock / LOOP;
       ctx.save();
       const opacity = ctx.globalAlpha;
+      // Cropped screens can exclude much of the original street. Keep the
+      // original paths but skip sprites fully outside the physical canvas.
+      const m = ctx.getTransform();
+      const crop = !m.b && !m.c && m.a > 0 && m.d > 0;
+      const left = crop ? (-2 - m.e) / m.a : -Infinity;
+      const right = crop ? (ctx.canvas.width + 2 - m.e) / m.a : Infinity;
+      const top = crop ? (-2 - m.f) / m.d : -Infinity;
+      const bottom = crop ? (ctx.canvas.height + 2 - m.f) / m.d : Infinity;
       for (const f of flakes) {
         // Each path emits another flake every 16 s. Slow paths can have two
         // or three flakes in flight, so no layer needs a uniform fall speed.
         for (let age = (clock + f.offset) % LOOP; age < f.lifetime; age += LOOP) {
           const angle = age * f.flutter + f.phase;
           const y = f.speed * age - PAD + 0.22 * f.sway * Math.sin(1.4 * angle);
+          if (y + f.r < top || y - f.r > bottom) continue;
           const breeze = Math.sin(wind + y * 0.0035) + 0.34 * Math.sin(3 * wind + y * 0.006);
           const px = f.x0 + f.drift * age + f.sway * (Math.sin(angle) + 1.6 * breeze);
           const span = WIDTH + 2 * PAD;
           const x = ((px % span) + span) % span - PAD;
+          if (x + f.r < left || x - f.r > right) continue;
           let a = opacity * f.alpha * (1 - (1 - f.front) * portrait(x, y));
           if (x > 1010 && y < 500) {
             const dx = (x - 1255) / 131, dy = (y - 282) / 112;

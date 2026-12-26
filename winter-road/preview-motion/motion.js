@@ -83,35 +83,53 @@ window.createWindPreview=function(image,surface){
     [3480,1025,3576,1093,3722,1197,3667,1284,2.1,1],
     [3595,1293,3741,1284,3854,1424,3821,1556,2.6,1]
   ];
+  // The cubic centerlines and tapers never change. Keep their native
+  // double precision and reuse scratch space for one strand at a time.
+  const segments=36;
+  const curves=strands.map(([x,y,b,d,e,f,g,h,w,side],k)=>{
+    const root=Math.max(0,Math.min(9,Math.round((y-670)/164)));
+    const index=side===2?0:30*side+3*root;
+    const phase=.51*k, strength=side===2?26:side===1?38:67;
+    const samples=[];
+    for(let i=0;i<=segments;i++){
+      const u=i/segments,v=1-u;
+      const X=x*v**3+3*b*v*v*u+3*e*v*u*u+g*u**3;
+      const Y=y*v**3+3*d*v*v*u+3*f*v*u*u+h*u**3;
+      const radius=w*.55*Math.pow(Math.max(0,sin(PI*u)),.59)*(1-.54*u);
+      samples.push({u,v,x0:X-x,y0:Y-y,radius,force:u*strength});
+    }
+    return {x,y,g,h,side,root,index,phase,lag:.051*sin(phase),samples};
+  });
+  const xs=new Float64Array(segments+1),ys=xs.slice(),radii=xs.slice();
+  const backX=xs.slice(),backY=xs.slice();
   function drawStrands(c,p){
     c.save();
-    for(let k=0;k<strands.length;k++){
-      const [x,y,b,d,e,f,g,h,w,side]=strands[k];
-      const root=Math.max(0,Math.min(9,Math.round((y-670)/164)));
-      const index=side===2?0:30*side+3*root;
+    for(let k=0;k<curves.length;k++){
+      const {x,y,g,h,side,root,index,phase,lag,samples}=curves[k];
       const dx=anchors[k]*(side===2||!root?p.headX:p.guides[index]);
       const dy=anchors[k]*(side===2||!root?p.headY:p.guides[index+1]);
-      const stroke=new Path2D(),points=[];
-      const phase=.51*k, strength=(side===2?26:side===1?38:67);
-      for(let i=0;i<=36;i++){
-        const u=i/36,v=1-u;
-        const flow=wind(p.a-.31*u+.051*sin(phase));
+      const stroke=new Path2D();
+      for(let i=0;i<=segments;i++){
+        const {u,v,x0,y0,radius,force}=samples[i];
+        const flow=wind(p.a-.31*u+lag);
         const depth=33*u*sin(3*p.a-2.7*u+phase);
         const perspective=5100/(5100-depth);
         const ripple=sin(6*p.a-4.6*u+phase);
-        const X=x*v**3+3*b*v*v*u+3*e*v*u*u+g*u**3;
-        const Y=y*v**3+3*d*v*v*u+3*f*v*u*u+h*u**3;
-        const windOffset=u*strength*(-.9*flow+.26*ripple);
-        const lift=u*strength*(.19*cos(5*p.a-3*u+phase)-.23*flow*flow);
-        points.push([x+(X-x)*perspective+windOffset+dx*v,y+(Y-y)*perspective+lift+dy*v,
-          w*.55*Math.pow(Math.max(0,sin(PI*u)),.59)*(1-.54*u)*(1+.16*ripple)]);
+        const windOffset=force*(-.9*flow+.26*ripple);
+        const lift=force*(.19*cos(5*p.a-3*u+phase)-.23*flow*flow);
+        xs[i]=x+x0*perspective+windOffset+dx*v;
+        ys[i]=y+y0*perspective+lift+dy*v;
+        radii[i]=radius*(1+.16*ripple);
       }
-      for(const dir of [1,-1])for(let i=0;i<=36;i++){
-        const j=dir===1?i:36-i;
-        const A=points[Math.max(0,j-1)],B=points[Math.min(j+1,36)];
-        const [X,Y,r]=points[j],vx=B[0]-A[0],vy=B[1]-A[1],m=hypot(vx,vy)||1;
-        stroke.lineTo(X+dir*vy*r/m,Y-dir*vx*r/m);
+      // Both edges use the same normal, traversed in opposite directions.
+      for(let i=0;i<=segments;i++){
+        const prev=Math.max(0,i-1),next=Math.min(i+1,segments);
+        const vx=xs[next]-xs[prev],vy=ys[next]-ys[prev],m=hypot(vx,vy)||1;
+        const nx=vy*radii[i]/m,ny=vx*radii[i]/m;
+        stroke.lineTo(xs[i]+nx,ys[i]-ny);
+        backX[i]=xs[i]-nx;backY[i]=ys[i]+ny;
       }
+      for(let i=segments;i>=0;i--)stroke.lineTo(backX[i],backY[i]);
       stroke.closePath();
       const light=c.createLinearGradient(x,y,g,h);
       light.addColorStop(0,'#f0daff00');light.addColorStop(.32,side===0?'#fff5f4db':'#e9ddffbb');

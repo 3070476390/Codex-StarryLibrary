@@ -35,18 +35,18 @@ try {
         "/out:$binary",
         "/r:$framework\WPF\UIAutomationClient.dll","/r:$framework\WPF\UIAutomationTypes.dll",
         "/r:$framework\System.Runtime.Serialization.dll",
-        "/r:$framework\System.Windows.Forms.dll","/r:$framework\System.Drawing.dll"
+        "/r:$framework\Microsoft.CSharp.dll","/r:$framework\System.Windows.Forms.dll","/r:$framework\System.Drawing.dll"
     ) + $wpf
     $code = @('Launcher.cs','Activation.cs','Placement.cs','LibraryArt.cs','VectorLettering.cs','StrokeReveal.cs',
               'GpuCanvas.cs','GpuSurface.cs','SceneFrame.cs','FrameClock.cs','WorkspaceReady.cs','StartupSignal.cs',
-              'Embedded.cs')
+              'Embedded.cs','StartMenuLink.cs')
     & "$framework\csc.exe" @options @code
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     if ($WithTests) {
         $testOptions = $options | Where-Object { $_ -notlike '/out:*' -and $_ -notlike '/target:*' -and $_ -notlike '/main:*' }
         & "$framework\csc.exe" @testOptions /target:exe /out:MotionTests.exe /main:MotionTests @code MotionTests.cs
         if ($LASTEXITCODE -ne 0) { throw 'Motion test build failed' }
-        & "$framework\csc.exe" @testOptions /target:exe /out:ActivationTests.exe /main:ActivationTests @code ActivationTests.cs
+        & "$framework\csc.exe" @testOptions /target:exe /out:ActivationTests.exe /main:ActivationTests @code ActivationTests.cs StartMenuTests.cs
         if ($LASTEXITCODE -ne 0) { throw 'Activation test build failed' }
         & "$framework\csc.exe" /nologo /target:exe /platform:x64 /codepage:65001 "/r:$framework\System.Runtime.Serialization.dll" /out:PlacementTests.exe Placement.cs PlacementTests.cs
         if ($LASTEXITCODE -ne 0) { throw 'Placement test build failed' }

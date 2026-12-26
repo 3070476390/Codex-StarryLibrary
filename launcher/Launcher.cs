@@ -14,8 +14,8 @@ using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Codex-StarryLibrary")]
 [assembly: System.Reflection.AssemblyProduct("星夜藏书阁")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.1.0")]
 
 internal static class DesktopApp
 {
@@ -34,7 +34,7 @@ internal static class DesktopApp
     static readonly Lazy<string> registered=new Lazy<string>(
         ()=>Activation.FinalPath(Activation.InstalledExecutable()));
 
-    // A direct launch from the wallpaper host lacks an AppModel identity.
+    // Legacy direct launches can still lack an AppModel identity.
     // Accept only the executable named by the registered Codex App manifest.
     // Never treat access failures, partial paths or matching process names as proof.
     internal static bool MatchesClient(int status,string family,string path,string installed)
@@ -138,7 +138,7 @@ internal sealed class Splash : Window
     public Pixels Initial,FirstFrame,Last;
     public int CheckedFrames,Mismatches;
     double nextProbe,stableSince=-1,previousFrame=-1,rippleAt=-1;
-    bool square,skipped,clipFailed,timeoutFading;
+    bool square,skipped,clipFailed,timeoutFading,artRequested;
     Ripple clip;
     readonly float[] fallbackLayout=new float[12];
     IntPtr target,own,restored,prepared;
@@ -350,6 +350,24 @@ internal sealed class Splash : Window
         if(!preview) workspace.Update(t,live?target:IntPtr.Zero,stableSince>=0 && t-stableSince>=HandoffPolicy.WindowSettle);
         double start=preview?HandoffPolicy.PreviewStart:workspace.Policy.Began;
         bool timeout=Evidence==PageEvidence.Timeout;
+        if(launch!=null && !preview && !timeout) {
+            // Start behind the cover on a mounted route, or on page readiness
+            // if this client did not publish a route. Never wait on a retry.
+            if(!artRequested && (start>=0 || workspace.CanPrimeArtwork(launch.AcceptedPid))) {
+                artRequested=true;
+                EmbeddedWallpaper.Ready();
+                LaunchLog.Write("Wallpaper requested on "+(start>=0?"ready page":"mounted route")+" at "+t.ToString("F2")+"s");
+            }
+            if(start>=0) {
+                var policy=workspace.Policy;
+                bool held=policy.WaitingForPlate;
+                string plate=launch.Retried?"fallback":EmbeddedWallpaper.Plate;
+                start=policy.Release(t,plate=="pending");
+                if(!held && start<0) LaunchLog.Write("Waiting for visible 4K wallpaper");
+                if(start==t) LaunchLog.Write("Wallpaper "+(plate=="pending"?"timeout":plate)+
+                    ", reveal after "+((t-policy.Began)*1000).ToString("F0")+"ms");
+            }
+        }
         double elapsed=t-start;
         double flight=preview?elapsed/HandoffPolicy.Flight:workspace.Policy.Progress(t);
         completion=HandoffPolicy.Completion(flight);
@@ -401,6 +419,7 @@ internal static class Program
     {
         AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges",false);
         string mode=args.Length==0?"":args[0];
+        if(mode=="--sync-start-menu" && args.Length==1)return StartMenuLink.Sync();
         if(mode.StartsWith("--wallpaper-",StringComparison.Ordinal) || mode=="--set" ||
            mode=="--settings" || mode=="--trial" || mode=="--check")
             return EmbeddedWallpaper.Command(args);
@@ -440,7 +459,10 @@ internal static class Program
         using (var mutex=new Mutex(true,@"Local\StarryLibrary.Codex.Splash.Windows",out first)) {
             if(!first) return 0;
             try {
-                if(!preview && !verify && DesktopApp.TryExistingWindow()) return 0;
+                if(!preview && !verify && DesktopApp.TryExistingWindow()) {
+                    StartMenuLink.Sync();
+                    return 0;
+                }
                 var app=new Application();
                 var request=preview||verify?null:EmbeddedWallpaper.CreateRequest();
                 var splash=new Splash(preview,verify,mode=="--verify-cold",null,request);

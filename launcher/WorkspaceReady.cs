@@ -15,15 +15,20 @@ internal sealed class HandoffPolicy
     public const double Flight=.80, FillAt=.68, WaveDuration=1.12, Limit=25;
     public const double PreviewDuration=Flight+WaveDuration, PreviewStart=8-PreviewDuration, TimeoutFade=.42;
     public const double ProbeInterval=.10, WindowSettle=.10;
+    public const double PlateLimit=1.50;
     double first=-1,last=-1;
+    double? reveal;
+    public bool WaitingForPlate {get{return reveal==-1;}}
     int observations;
     PageEvidence candidate;
+    // A mounted route can prime the wallpaper, but cannot reveal the client.
+    public bool PrimeArtwork {get;private set;}
     public PageEvidence Reason {get;private set;}
     public double Began {get;private set;}
     public HandoffPolicy(){Reset();}
     public void Reset()
     {
-        first=last=Began=-1;
+        first=last=Began=-1;PrimeArtwork=false;reveal=null;
         observations=0;
         candidate=Reason=PageEvidence.None;
     }
@@ -39,6 +44,7 @@ internal sealed class HandoffPolicy
     public void Advance(double t,bool live,bool stable,bool mounted=false)
     {
         if(!live) {Reset();return;}
+        PrimeArtwork=stable && mounted && Began<0;
         if(Began>=0) return;
         // Count actual observations, never the time spent waiting on a
         // stalled accessibility provider. A mounted route alone is insufficient.
@@ -50,11 +56,22 @@ internal sealed class HandoffPolicy
             Began=t;Reason=candidate;
         } else if(t>=Limit) {Began=t;Reason=PageEvidence.Timeout;}
     }
+    // Began records page readiness. Only the actual impact starts the wave
+    // clock, so waiting for the plate cannot consume part of the animation.
+    public double Release(double t,bool pending)
+    {
+        if(Began<0 || Reason==PageEvidence.Timeout) return Began;
+        if(reveal>=0) return reveal.Value;
+        if(pending && t-Began<PlateLimit && t<Limit) reveal=-1;
+        else reveal=WaitingForPlate?t:Began;
+        return reveal.Value;
+    }
     public double Progress(double t)
     {
         // In the renderer 1 is the instant of impact. The fixed preview
-        // alone plays the preceding flight from the book.
-        return Began<0 || Reason==PageEvidence.Timeout ? -1 : 1+(t-Began)/Flight;
+        // alone plays the preceding flight to the book.
+        double start=reveal??Began;
+        return start<0 || Reason==PageEvidence.Timeout ? -1 : 1+(t-start)/Flight;
     }
     public static double Completion(double flight)
     {
@@ -77,6 +94,10 @@ internal sealed class WorkspaceReady
     Task<StartupStage> startup;
     Func<StartupStage> readSignal;
     public HandoffPolicy Policy {get{return policy;}}
+    public bool CanPrimeArtwork(int acceptedPid)
+    {
+        return pid>0 && pid==acceptedPid && policy.PrimeArtwork && policy.Began<0;
+    }
 
     public WorkspaceReady(Action<string> write) {log=write;}
 

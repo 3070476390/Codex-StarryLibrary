@@ -8,7 +8,7 @@ SamplerState linearClamp : register(s0);
 cbuffer Frame : register(b0) {
     float4 scene, title, bounds, clockData;
     float4 stars[31];
-    float4 wave; // emblem in physical pixels, horizontal and vertical radii
+    float4 wave; // moving book gem in physical pixels, horizontal and vertical radii
 };
 static const float3 night=float3(10,6,30)/255;
 float4 Triangle(uint id : SV_VertexID) : SV_Position {
